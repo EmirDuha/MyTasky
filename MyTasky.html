@@ -24,11 +24,33 @@
         </div>
 
         <div class="head-actions">
-            <button class="icon-btn" id="themeBtn" title="Tema">🌙</button>
-            <button class="icon-btn" id="menuBtn" title="Yedekle / Yükle">⋯</button>
+            <button class="icon-btn" id="themeBtn" title="Theme">🌙</button>
+            <button class="icon-btn" id="menuBtn" title="Save Stuff">⋯</button>
         </div>
 
     </header>
+
+    <div class="progress-card">
+        <div class="progress-top"><b id="greet">Greetings.</b><span id="progressText">0 / 0</span></div>
+        <div class="bar"><i id="barFill"></i></div>
+    </div>
+
+    <form class="add" id="addForm" autocomplete="off">
+        <div class="add-row">
+            <input type="text" id="newTitle" placeholder="Create your dreams..." maxlength="200">
+            <button class="add-btn" type="submit">Add</button>
+        </div>
+        <div class="add-opts">
+            <select id="newPrio" title="Priority">
+                <option value="0">Pffft</option>
+                <option value="1">🟡 Whatever</option>
+                <option value="2">🟠 Important</option>
+                <option value="3">🔴 Say Wallahi</option>
+            </select>
+            <select id="newCat" title="Category"></select>
+            <input type="date" id="newDate" title="Date">
+        </div>
+    </form>
 
     </div>
 
