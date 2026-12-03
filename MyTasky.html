@@ -35,6 +35,15 @@
             <div class="bar"><i id="barFill"></i></div>
         </div>
 
+        <nav class="views" id="views">
+            <button class="view-btn on" data-view="tasks">📋 Tasks</button>
+            <button class="view-btn" data-view="routines">🔁 Routines <span class="badge" id="routineBadge"></span></button>
+            <button class="view-btn" data-view="archive">🗄 Archive <span class="badge" id="archiveBadge"></span></button>
+        </nav>
+
+        <!-- ===== TASKS VIEW ===== -->
+        <section class="view on" data-view="tasks">
+
         <form class="add" id="addForm" autocomplete="off">
             <div class="add-row">
                 <input type="text" id="newTitle" placeholder="Create your dreams..." maxlength="200">
@@ -55,8 +64,10 @@
         <div class="toolbar">
             <div class="tabs" id="tabs">
                 <button class="tab on" data-f="all">All</button>
-                <button class="tab" data-f="active">Active</button>
-                <button class="tab" data-f="done">Done</button>
+                <button class="tab" data-f="3">Say Wallahi</button>
+                <button class="tab" data-f="2">Important</button>
+                <button class="tab" data-f="1">Whatever</button>
+                <button class="tab" data-f="0">Pffft</button>
             </div>
             <input class="search" id="search" placeholder="🔍 Search...">
         </div>
@@ -66,15 +77,68 @@
 
         <div class="footer">
             <span id="leftText"></span>
-            <button class="link" id="clearDone">Clear Completed</button>
+            <button class="link" id="archiveDone">🗄 Send to Archive</button>
         </div>
+
+        </section>
+
+        <!-- ===== ROUTINES VIEW ===== -->
+        <section class="view" data-view="routines">
+            <form class="add" id="routineForm" autocomplete="off">
+                <div class="add-row">
+                    <input type="text" id="routineTitle" placeholder="Add a daily routine..." maxlength="60">
+                    <button class="add-btn" type="submit">Add</button>
+                </div>
+            </form>
+
+            <div class="week-nav">
+                <button class="icon-btn" id="weekPrev" title="Previous week">‹</button>
+                <span id="weekLabel"></span>
+                <button class="icon-btn" id="weekNext" title="Next week">›</button>
+            </div>
+
+            <div id="routineGrid"></div>
+        </section>
+
+        <!-- ===== ARCHIVE VIEW ===== -->
+        <section class="view" data-view="archive">
+            <div class="toolbar">
+                <input class="search" id="archiveSearch" placeholder="🔍 Search archive...">
+            </div>
+
+            <div id="archiveList"></div>
+
+            <div class="footer">
+                <span id="archiveCount"></span>
+                <button class="link" id="emptyArchive">Empty Archive</button>
+            </div>
+        </section>
 
     </div>
 
     <div class="toast" id="toast"><span id="toastMsg"></span><button id="undoBtn">Undo</button></div>
     <input type="file" id="importFile" accept=".json" hidden>
 
-    <script src="MyTasky.js"></script>
+    <!-- category dialog -->
+    <dialog id="catDialog" class="cat-dialog">
+        <form id="catForm" class="cat-box" autocomplete="off">
+            <div class="cat-head">
+                <b>Categories</b>
+                <button type="button" class="act" id="catClose" title="Close">✕</button>
+            </div>
+            <ul id="catList" class="cat-list"></ul>
+            <div class="cat-new">
+                <input type="text" id="catName" placeholder="New category name" maxlength="24">
+                <div id="swatches" class="swatches"></div>
+                <button type="submit" class="add-btn">Add Category</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script src="effects.js"></script>
+    <script src="main.js"></script>
+    <script src="archive.js"></script>
+    <script src="routines.js"></script>
 
 </body>
 
