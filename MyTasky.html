@@ -10,9 +10,9 @@
 </head>
 
 <body>
-    <header>
-        <div class="wrap">
 
+    <div class="wrap">
+        <header>
 
             <div class="brand">
                 <div class="logo">🍊</div>
@@ -21,38 +21,60 @@
                     <div class="date" id="today"></div>
                 </div>
             </div>
+
+
+            <div class="head-actions">
+                <button class="icon-btn" id="themeBtn" title="Theme">🌙</button>
+                <button class="icon-btn" id="menuBtn" title="Save Stuff">⋯</button>
+            </div>
+
+        </header>
+
+        <div class="progress-card">
+            <div class="progress-top"><b id="greet">Greetings.</b><span id="progressText">0 / 0</span></div>
+            <div class="bar"><i id="barFill"></i></div>
         </div>
 
-        <div class="head-actions">
-            <button class="icon-btn" id="themeBtn" title="Theme">🌙</button>
-            <button class="icon-btn" id="menuBtn" title="Save Stuff">⋯</button>
+        <form class="add" id="addForm" autocomplete="off">
+            <div class="add-row">
+                <input type="text" id="newTitle" placeholder="Create your dreams..." maxlength="200">
+                <button class="add-btn" type="submit">Add</button>
+            </div>
+            <div class="add-opts">
+                <select id="newPrio" title="Priority">
+                    <option value="0">Pffft</option>
+                    <option value="1">🟡 Whatever</option>
+                    <option value="2">🟠 Important</option>
+                    <option value="3">🔴 Say Wallahi</option>
+                </select>
+                <select id="newCat" title="Category"></select>
+                <input type="date" id="newDate" title="Date">
+            </div>
+        </form>
+
+        <div class="toolbar">
+            <div class="tabs" id="tabs">
+                <button class="tab on" data-f="all">All</button>
+                <button class="tab" data-f="active">Active</button>
+                <button class="tab" data-f="done">Done</button>
+            </div>
+            <input class="search" id="search" placeholder="🔍 Search...">
+        </div>
+        <div class="chips" id="chips"></div>
+
+        <ul id="list"></ul>
+
+        <div class="footer">
+            <span id="leftText"></span>
+            <button class="link" id="clearDone">Clear Completed</button>
         </div>
 
-    </header>
-
-    <div class="progress-card">
-        <div class="progress-top"><b id="greet">Greetings.</b><span id="progressText">0 / 0</span></div>
-        <div class="bar"><i id="barFill"></i></div>
     </div>
 
-    <form class="add" id="addForm" autocomplete="off">
-        <div class="add-row">
-            <input type="text" id="newTitle" placeholder="Create your dreams..." maxlength="200">
-            <button class="add-btn" type="submit">Add</button>
-        </div>
-        <div class="add-opts">
-            <select id="newPrio" title="Priority">
-                <option value="0">Pffft</option>
-                <option value="1">🟡 Whatever</option>
-                <option value="2">🟠 Important</option>
-                <option value="3">🔴 Say Wallahi</option>
-            </select>
-            <select id="newCat" title="Category"></select>
-            <input type="date" id="newDate" title="Date">
-        </div>
-    </form>
+    <div class="toast" id="toast"><span id="toastMsg"></span><button id="undoBtn">Undo</button></div>
+    <input type="file" id="importFile" accept=".json" hidden>
 
-    </div>
+    <script src="MyTasky.js"></script>
 
 </body>
 
