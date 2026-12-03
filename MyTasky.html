@@ -24,6 +24,7 @@
 
 
             <div class="head-actions">
+                <button class="icon-btn" id="calBtn" title="Calendar">📅</button>
                 <button class="icon-btn" id="themeBtn" title="Theme">🌙</button>
                 <button class="icon-btn" id="menuBtn" title="Save Stuff">⋯</button>
             </div>
@@ -37,48 +38,50 @@
 
         <nav class="views" id="views">
             <button class="view-btn on" data-view="tasks">📋 Tasks</button>
-            <button class="view-btn" data-view="routines">🔁 Routines <span class="badge" id="routineBadge"></span></button>
-            <button class="view-btn" data-view="archive">🗄 Archive <span class="badge" id="archiveBadge"></span></button>
+            <button class="view-btn" data-view="routines">🔁 Routines <span class="badge"
+                    id="routineBadge"></span></button>
+            <button class="view-btn" data-view="archive">🗄 Archive <span class="badge"
+                    id="archiveBadge"></span></button>
         </nav>
 
         <!-- ===== TASKS VIEW ===== -->
         <section class="view on" data-view="tasks">
 
-        <form class="add" id="addForm" autocomplete="off">
-            <div class="add-row">
-                <input type="text" id="newTitle" placeholder="Create your dreams..." maxlength="200">
-                <button class="add-btn" type="submit">Add</button>
-            </div>
-            <div class="add-opts">
-                <select id="newPrio" title="Priority">
-                    <option value="0">Pffft</option>
-                    <option value="1">🟡 Whatever</option>
-                    <option value="2">🟠 Important</option>
-                    <option value="3">🔴 Say Wallahi</option>
-                </select>
-                <select id="newCat" title="Category"></select>
-                <input type="date" id="newDate" title="Date">
-            </div>
-        </form>
+            <form class="add" id="addForm" autocomplete="off">
+                <div class="add-row">
+                    <input type="text" id="newTitle" placeholder="Create your dreams..." maxlength="200">
+                    <button class="add-btn" type="submit">Add</button>
+                </div>
+                <div class="add-opts">
+                    <select id="newPrio" title="Priority">
+                        <option value="0">Pffft</option>
+                        <option value="1">🟡 Whatever</option>
+                        <option value="2">🟠 Important</option>
+                        <option value="3">🔴 Say Wallahi</option>
+                    </select>
+                    <select id="newCat" title="Category"></select>
+                    <input type="date" id="newDate" title="Date">
+                </div>
+            </form>
 
-        <div class="toolbar">
-            <div class="tabs" id="tabs">
-                <button class="tab on" data-f="all">All</button>
-                <button class="tab" data-f="3">Say Wallahi</button>
-                <button class="tab" data-f="2">Important</button>
-                <button class="tab" data-f="1">Whatever</button>
-                <button class="tab" data-f="0">Pffft</button>
+            <div class="toolbar">
+                <div class="tabs" id="tabs">
+                    <button class="tab on" data-f="all">All</button>
+                    <button class="tab" data-f="3">Say Wallahi</button>
+                    <button class="tab" data-f="2">Important</button>
+                    <button class="tab" data-f="1">Whatever</button>
+                    <button class="tab" data-f="0">Pffft</button>
+                </div>
+                <input class="search" id="search" placeholder="🔍 Search...">
             </div>
-            <input class="search" id="search" placeholder="🔍 Search...">
-        </div>
-        <div class="chips" id="chips"></div>
+            <div class="chips" id="chips"></div>
 
-        <ul id="list"></ul>
+            <ul id="list"></ul>
 
-        <div class="footer">
-            <span id="leftText"></span>
-            <button class="link" id="archiveDone">🗄 Send to Archive</button>
-        </div>
+            <div class="footer">
+                <span id="leftText"></span>
+                <button class="link" id="archiveDone">🗄 Send to Archive</button>
+            </div>
 
         </section>
 
@@ -135,10 +138,32 @@
         </form>
     </dialog>
 
+    <!-- calendar dialog -->
+    <dialog id="calDialog" class="cal-dialog">
+        <div class="cal-box">
+            <div class="cal-head">
+                <button class="icon-btn" id="calPrev" title="Previous month">‹</button>
+                <b id="calTitle"></b>
+                <button class="icon-btn" id="calNext" title="Next month">›</button>
+            </div>
+            <div class="cal-grid" id="calGrid"></div>
+            <div class="cal-foot">
+                <button class="link" id="calToday">Today</button>
+                <button class="link" id="calClose">Close</button>
+            </div>
+            <div class="cal-tip" id="calTip" hidden></div>
+        </div>
+    </dialog>
+
     <script src="effects.js"></script>
+    <script src="core.js"></script>
+    <script src="categories.js"></script>
+    <script src="tasks.js"></script>
     <script src="main.js"></script>
     <script src="archive.js"></script>
     <script src="routines.js"></script>
+    <script src="calendar.js"></script>
+    <script src="tests.js"></script>
 
 </body>
 

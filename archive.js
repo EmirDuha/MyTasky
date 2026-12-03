@@ -1,6 +1,6 @@
 // ===== ARCHIVE =====
 // Completed tasks sent from the Tasks view live in state.archive (newest first).
-// Uses helpers from MyTasky.js: state, $, esc, commit, render, toast, catColor, PRIO, renderers.
+// Uses helpers from core.js / categories.js: state, $, esc, commit, render, toast, catColor, PRIO, renderers.
 
 let archiveQuery = '';
 

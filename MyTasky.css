@@ -275,6 +275,38 @@
   .fx-layer{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
   .fx-piece{pointer-events:none;will-change:transform,opacity}
 
+  /* calendar dialog */
+  .cal-dialog{
+    border:none;border-radius:var(--radius);padding:0;width:min(400px,94vw);overflow:visible;
+    background:var(--card);color:var(--text);box-shadow:0 20px 50px rgba(0,0,0,.25);
+  }
+  .cal-dialog::backdrop{background:rgba(59,42,31,.35);backdrop-filter:blur(2px)}
+  .cal-box{position:relative;padding:18px}
+  .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  #calTitle{font-size:16px}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .cal-wd{text-align:center;font-size:11.5px;font-weight:700;color:var(--muted);padding-bottom:4px}
+  .cal-day{aspect-ratio:1;display:grid;place-items:center;border-radius:12px;font-size:14px;font-weight:600;user-select:none}
+  .cal-day.out{opacity:.3}
+  .cal-day.today{box-shadow:inset 0 0 0 2px var(--orange)}
+  .cal-day.has{
+    font-weight:800;cursor:default;
+    color:color-mix(in srgb,var(--c) 80%,var(--text));          /* category color, nudged for readability */
+    background:color-mix(in srgb,var(--c) 18%,transparent);
+  }
+  .cal-day.has:hover{background:color-mix(in srgb,var(--c) 30%,transparent)}
+  .cal-foot{display:flex;justify-content:space-between;margin-top:12px}
+  .cal-tip{
+    position:absolute;z-index:2;transform:translateX(-50%);pointer-events:none;
+    width:max-content;min-width:180px;max-width:280px;padding:10px 12px;border-radius:12px;font-size:13px;
+    background:var(--text);color:var(--bg);box-shadow:0 10px 24px rgba(0,0,0,.2);
+  }
+  .tip-date{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;opacity:.7;margin-bottom:6px}
+  .tip-item{display:flex;align-items:center;gap:6px;padding:3px 0}
+  .tip-title{flex:1}
+  .tip-item.done .tip-title{text-decoration:line-through;opacity:.6}
+  .tip-item .tag{font-size:10.5px}
+
   /* category dialog */
   .cat-dialog{
     border:none;border-radius:var(--radius);padding:0;width:min(380px,92vw);

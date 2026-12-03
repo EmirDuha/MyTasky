@@ -1,7 +1,7 @@
 // ===== ROUTINES =====
 // Daily habits checked off per day, shown as a Mon–Sun attendance grid.
 // state.routines = [{ id, title, created: 'YYYY-MM-DD', done: { 'YYYY-MM-DD': true } }]
-// Uses helpers from MyTasky.js / effects.js: state, $, esc, uid, commit, renderers, breakCard.
+// Uses helpers from core.js / effects.js: state, $, esc, uid, commit, renderers, breakCard.
 
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 let weekOffset = 0; // 0 = this week, -1 = last week, ...
