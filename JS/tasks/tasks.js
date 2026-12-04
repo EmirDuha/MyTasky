@@ -170,7 +170,7 @@ $('list').addEventListener('click', e => {
             t.done !== was ? doneSound(t.done, btn, [t]) : sfx(s.done ? 'tick' : 'undo');   // finishing the last subtask finishes the task
             commit();
         } break;
-        case 'subdel': if (s) { t.subs = t.subs.filter(x => x !== s); syncParent(t); commit(); } break;
+        case 'subdel': if (s) { sfx('trash'); t.subs = t.subs.filter(x => x !== s); syncParent(t); commit(); } break;
         case 'del': deleteTask(t, btn.closest('li.task')); break;
         case 'attach': pickFiles(t, btn); break;
         case 'fileopen': if (f) openFile(f, btn); break;
@@ -185,9 +185,9 @@ $('list').addEventListener('click', e => {
 function doneSound(done, from, changed = []) {
     if (!done) return sfx('undo');
     const dueNow = x => x.due && x.due <= dateKey();
-    if (state.tasks.every(x => x.done)) { sfx('cheer'); celebrate(from, 'big'); }
+    if (state.tasks.every(x => x.done)) { sfx('confetti'); sfx('cheer'); celebrate(from, 'big'); }
     else if (changed.some(dueNow) && state.tasks.filter(dueNow).every(x => x.done)) {
-        sfx('cheer'); celebrate(from, 'small'); toast("That's everything for today! 🎉", false);
+        sfx('yay'); celebrate(from, 'small'); toast("That's everything for today! 🎉", false);
     }
     else { sfx('done'); celebrate(from, 'tiny'); }
 }
@@ -199,6 +199,7 @@ function deleteTask(t, card) {
     Promise.all(els.map(breakCard)).then(() => {
         const i = state.tasks.indexOf(t); if (i < 0) return;
         state.tasks.splice(i, 1); lastUndo = { tasks: [t], idx: [i] };
+        bankTasks([t]);                       // its XP stays earned
         commit(); toast('Task deleted');
     });
 }
@@ -211,7 +212,7 @@ $('list').addEventListener('submit', e => {
     const t = find(form.closest('[data-id]').dataset.id), input = form.querySelector('input');
     const title = input.value.trim(); if (!t || !title) return;
     t.subs = [...(t.subs || []), { id: uid(), title, done: false }];
-    syncParent(t); commit(); focusSubInput(t.id);
+    sfx('blip'); syncParent(t); commit(); focusSubInput(t.id);
 });
 
 // ----- notes: saved while typing (no full redraw, so the box keeps focus) -----
@@ -260,7 +261,7 @@ $('list').addEventListener('drop', e => {
 
 // ----- filters -----
 function setFilter(f) { filter = f; $('tabs').querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.f === f)); render(); }
-$('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b) setFilter(b.dataset.f); });
+$('tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (b && b.dataset.f !== filter) { sfx('tab'); setFilter(b.dataset.f); } });
 $('chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) { catFilter = b.dataset.c; render(); } });
 $('search').addEventListener('input', e => { query = e.target.value.trim(); render(); });
 
@@ -281,6 +282,7 @@ $('undoBtn').addEventListener('click', () => {
     const { tasks = [], idx = [], archived, prev } = lastUndo;
     // bulk edits keep a copy of each task as it was before
     if (prev) prev.forEach(([t, old]) => { Object.keys(t).forEach(k => delete t[k]); Object.assign(t, old); });
+    if (!archived) bankTasks(tasks, -1);      // deleted ones come back: their XP is counted on them again
     if (archived) {
         state.archive = state.archive.filter(a => !tasks.includes(a));
         tasks.forEach(t => delete t.archivedAt);

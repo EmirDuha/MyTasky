@@ -105,21 +105,32 @@ $('paintBar').addEventListener('click', e => {
     if (b.id === 'paintUndo') return padUndo();
     if (b.id === 'paintRedo') return padRedo();
     if (b.id === 'paintClear') return setStrokes([]);                            // clearing can be undone too
-    if (b.id === 'paintSave') return downloadPaint();
+    if (b.id === 'paintSave') return chooseDownload(b);
     if (b.id === 'paintClose') return popClose($('paintDialog'));
     renderPaintBar();
 });
 
-// save the page as a PNG with the paper color behind it
-function downloadPaint() {
+// ⬇ asks how: on its paper, or just the drawing on a see-through background
+async function chooseDownload(from) {
+    const how = await askChoice('Save as PNG', [
+        { value: 'paper', icon: '📄', label: 'With paper', desc: 'The drawing on the scratchpad\'s background' },
+        { value: 'clear', icon: '🔲', label: 'Transparent', desc: 'Only the drawing — to put on top of other things' }
+    ], { icon: '⬇', from });
+    if (how) downloadPaint(how === 'clear');
+}
+
+// save the page as a PNG: with the paper color behind it, or with nothing behind it
+function downloadPaint(transparent = false) {
     const out = document.createElement('canvas'), ratio = 2;
     out.width = PAINT_W * ratio; out.height = PAINT_H * ratio;
     const c = out.getContext('2d'); c.scale(ratio, ratio);
     drawAll(c);
-    c.globalCompositeOperation = 'destination-over';
-    c.fillStyle = getComputedStyle(padCanvas).backgroundColor; c.fillRect(0, 0, PAINT_W, PAINT_H);
+    if (!transparent) {
+        c.globalCompositeOperation = 'destination-over';
+        c.fillStyle = getComputedStyle(padCanvas).backgroundColor; c.fillRect(0, 0, PAINT_W, PAINT_H);
+    }
     const a = document.createElement('a');
-    a.href = out.toDataURL('image/png'); a.download = `scratch-${dateKey()}.png`; a.click();
+    a.href = out.toDataURL('image/png'); a.download = `scratch-${dateKey()}${transparent ? '-transparent' : ''}.png`; a.click();
 }
 
 // keyboard inside the pad: Ctrl+Z undo, Ctrl+Y / Ctrl+Shift+Z redo, P pen, E eraser

@@ -9,16 +9,17 @@
 
 let lastPick = null;   // anchor for Shift-click ranges
 
-function startSelecting() { selecting = true; picked.clear(); lastPick = null; render(); }
-function stopSelecting() { selecting = false; picked.clear(); lastPick = null; render(); }
+function startSelecting() { sfx('select'); selecting = true; picked.clear(); lastPick = null; render(); }
+function stopSelecting() { sfx('deselect'); selecting = false; picked.clear(); lastPick = null; render(); }
 const pickedTasks = () => state.tasks.filter(t => picked.has(t.id));   // in list order
 
 function pickTask(id, range) {
     if (range && lastPick && visibleIds.includes(lastPick)) {
         const a = visibleIds.indexOf(lastPick), b = visibleIds.indexOf(id);
         visibleIds.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(x => picked.add(x));
-    } else if (picked.has(id)) picked.delete(id);
-    else picked.add(id);
+        sfx('pick');
+    } else if (picked.has(id)) { picked.delete(id); sfx('unpick'); }
+    else { picked.add(id); sfx('pick'); }
     lastPick = id;
     render();
     const li = document.querySelector(`#list li.task[data-id="${id}"]`); if (li) li.focus({ preventScroll: true });
@@ -49,7 +50,7 @@ $('list').addEventListener('click', e => {
     if (!selecting && !(e.ctrlKey || e.metaKey)) return;
     if (!selecting && li.querySelector('.title[contenteditable=true]')) return;   // renaming: leave it alone
     e.preventDefault(); e.stopImmediatePropagation();
-    if (!selecting) { selecting = true; picked.clear(); lastPick = null; }
+    if (!selecting) { selecting = true; picked.clear(); lastPick = null; sfx('select'); }
     pickTask(li.dataset.id, e.shiftKey);
 }, true);
 $('list').addEventListener('dblclick', e => { if (selecting) e.stopImmediatePropagation(); }, true);   // no renaming while picking
@@ -66,7 +67,7 @@ $('list').addEventListener('keydown', e => {
 $('selectBtn').addEventListener('click', () => selecting ? stopSelecting() : startSelecting());
 $('bulkCancel').addEventListener('click', stopSelecting);
 $('bulkAll').addEventListener('click', () => {
-    if (picked.size === visibleIds.length) picked.clear(); else visibleIds.forEach(id => picked.add(id));
+    if (picked.size === visibleIds.length) { picked.clear(); sfx('unpick'); } else { visibleIds.forEach(id => picked.add(id)); sfx('pick'); }
     render();
 });
 document.addEventListener('keydown', e => {
@@ -115,7 +116,7 @@ $('bulkBar').addEventListener('click', async e => {
             if (v === null) return;
             lastUndo = { prev: remember(tasks) };
             tasks.forEach(t => t.prio = +v);
-            sfx('pop'); commit(); toast(`${plural(n)} set to ${+v ? PRIO[v] : 'No Priority'}`);
+            sfx('stamp'); commit(); toast(`${plural(n)} set to ${+v ? PRIO[v] : 'No Priority'}`);
             break;
         }
         case 'cat': {
@@ -124,7 +125,7 @@ $('bulkBar').addEventListener('click', async e => {
             if (v === null || !(v in state.catColors)) return;
             lastUndo = { prev: remember(tasks) };
             tasks.forEach(t => t.cat = v);
-            sfx('pop'); commit(); toast(`${plural(n)} moved to ${v}`);
+            sfx('stamp'); commit(); toast(`${plural(n)} moved to ${v}`);
             break;
         }
         case 'due': {
@@ -132,7 +133,7 @@ $('bulkBar').addEventListener('click', async e => {
             if (v === null) return;
             lastUndo = { prev: remember(tasks) };
             tasks.forEach(t => t.due = v);
-            sfx('pop'); commit(); toast(v ? `${plural(n)} dated ${fmtDue(v)[0]}` : `Date removed from ${plural(n)}`);
+            sfx('stamp'); commit(); toast(v ? `${plural(n)} dated ${fmtDue(v)[0]}` : `Date removed from ${plural(n)}`);
             break;
         }
         case 'archive': {
@@ -154,6 +155,7 @@ $('bulkBar').addEventListener('click', async e => {
             const idx = tasks.map(t => state.tasks.indexOf(t));
             state.tasks = state.tasks.filter(t => !tasks.includes(t));
             lastUndo = { tasks, idx };
+            bankTasks(tasks);
             selecting = false; picked.clear();
             commit(); toast(`${plural(n)} deleted`);
             break;

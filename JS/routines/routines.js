@@ -93,6 +93,7 @@ $('routineForm').addEventListener('submit', e => {
     const input = $('routineTitle'), title = input.value.trim();
     if (!title) return input.focus();
     state.routines.push({ id: uid(), title: title.slice(0, 60), created: dateKey(), done: {} });
+    sfx('create');
     input.value = ''; weekOffset = 0; commit(); input.focus();
 });
 
@@ -109,7 +110,8 @@ $('routineGrid').addEventListener('click', async e => {
     }
     if (e.target.closest('[data-a=rdel]')) {
         if (!await askConfirm('Its whole history and streak will be deleted too.', { title: `Delete "${r.title}"?`, ok: 'Delete', danger: true, from: e.target.closest('[data-a=rdel]') })) return;
-        breakCard(row).then(() => { state.routines = state.routines.filter(x => x !== r); commit(); });
+        sfx('crack');
+        breakCard(row).then(() => { state.routines = state.routines.filter(x => x !== r); bankRoutine(r); commit(); });
     }
 });
 
@@ -128,5 +130,4 @@ $('weekNext').addEventListener('click', () => { if (weekOffset < 0) { weekOffset
 let shownDay = dateKey();
 setInterval(() => { if (dateKey() !== shownDay) { shownDay = dateKey(); renderRoutines(); } }, 60000);
 
-renderers.push(renderRoutines);
-renderRoutines();
+renderers.push(renderRoutines);          // first drawn with everything else when the app starts (main.js)

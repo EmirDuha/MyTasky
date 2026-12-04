@@ -7,6 +7,7 @@
 // Uses core.js ($, esc) and effects.js (popOpen, popClose).
 
 let modalResolve = null, modalResult = null;
+$('askDialog').dataset.ownSound = '';     // its sound depends on the question (below), not the usual pop-up bubble
 
 function openModal({ icon = '💬', title = '', text = '', choices = null, ok = 'OK', cancel = null, danger = false, from = null }, fallback) {
     const dlg = $('askDialog');
@@ -31,6 +32,8 @@ function openModal({ icon = '💬', title = '', text = '', choices = null, ok = 
     modalResult = fallback;
     return new Promise(resolve => {
         modalResolve = resolve;
+        // a delete question sounds serious, a notice (something went wrong) says "uh-uh", the rest open softly
+        sfx(danger ? 'warn' : !choices && !cancel ? 'error' : 'open');
         popOpen(dlg, from);
         (choices ? dlg.querySelector('.ask-choice') : $('askOk')).focus();
     });
@@ -57,5 +60,10 @@ $('askOk').addEventListener('click', () => answerModal(true));
 $('askCancel').addEventListener('click', () => answerModal(modalResult));
 $('askChoices').addEventListener('click', e => { const b = e.target.closest('.ask-choice'); if (b) answerModal(b.dataset.value); });
 $('askDialog').addEventListener('click', e => { if (e.target === $('askDialog')) answerModal(modalResult); }); // backdrop
-// Esc (or any other close) without an answer = "no"
-$('askDialog').addEventListener('close', () => { if (modalResolve) { const r = modalResolve; modalResolve = null; r(modalResult); } });
+// Esc (or any other close) without an answer = "no".
+// The browser reports "closed" a moment late: if a new question has opened by then (one question
+// right after another), that report belongs to the old one — ignore it, or it would answer "no" for the new one.
+$('askDialog').addEventListener('close', () => {
+    if ($('askDialog').open) return;
+    if (modalResolve) { const r = modalResolve; modalResolve = null; r(modalResult); }
+});

@@ -73,7 +73,7 @@ $('archiveList').addEventListener('click', async e => {
     if (btn.dataset.a === 'purge') {
         if (!await askConfirm(`"${t.title}" will be gone for good, with its files.`, { title: 'Delete forever?', ok: 'Delete', danger: true, from: btn })) return;
         sfx('crack');
-        breakCard(btn.closest('li.task')).then(() => { state.archive = state.archive.filter(x => x !== t); commit(); deleteFilesOf([t]); });
+        breakCard(btn.closest('li.task')).then(() => { state.archive = state.archive.filter(x => x !== t); bankTasks([t]); commit(); deleteFilesOf([t]); });
     }
 });
 
@@ -81,10 +81,9 @@ $('emptyArchive').addEventListener('click', async () => {
     if (!await askConfirm(`All ${state.archive.length} archived tasks will be deleted for good. This can't be undone.`,
         { title: 'Empty the archive?', ok: 'Delete all', danger: true, from: $('emptyArchive') })) return;
     sfx('crack');
-    breakAll(document.querySelectorAll('#archiveList li.task')).then(() => { const gone = state.archive; state.archive = []; commit(); deleteFilesOf(gone); });
+    breakAll(document.querySelectorAll('#archiveList li.task')).then(() => { const gone = state.archive; state.archive = []; bankTasks(gone); commit(); deleteFilesOf(gone); });
 });
 
 $('archiveSearch').addEventListener('input', e => { archiveQuery = e.target.value.trim(); renderArchive(); });
 
-renderers.push(renderArchive);
-renderArchive();
+renderers.push(renderArchive);          // first drawn with everything else when the app starts (main.js)

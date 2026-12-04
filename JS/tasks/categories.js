@@ -27,10 +27,18 @@ function renderCategorySelect() {
     ensureColors();
     const cats = Object.keys(state.catColors);
     const sel = $('newCat'), cur = sel.value || DEFAULT_CAT;
-    // each option carries its color dot; browsers that can style dropdowns show it, others just show the name
-    sel.innerHTML = '<button type="button"><selectedcontent></selectedcontent></button>' +
-        cats.map(c => `<option value="${esc(c)}">${dot(c)}<span>${esc(c)}</span></option>`).join('') +
-        '<hr><option value="__new">+ New Category</option><option value="__manage">⚙ Manage Categories</option>';
+    // each option carries its color dot; browsers that can style dropdowns show it, others just show the name.
+    // Built element by element, with the name as plain text next to the dot: a <span> around it made Chrome's
+    // DevTools report an accessibility issue every time the selected category changed.
+    const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+    const option = (value, ...kids) => el('option', { value }, ...kids);
+    const swatch = c => { const i = el('i', { className: 'dot' }); i.style.setProperty('--c', catColor(c)); return i; };
+    sel.replaceChildren(
+        el('button', { type: 'button' }, document.createElement('selectedcontent')),
+        ...cats.map(c => option(c, swatch(c), c)),
+        document.createElement('hr'),
+        option('__new', '+ New Category'),
+        option('__manage', '⚙ Manage Categories'));
     sel.value = cats.includes(cur) ? cur : DEFAULT_CAT;
     paintSelect();
 }
@@ -50,7 +58,7 @@ function openCats() {
     pickedColor = nextColor();
     $('catName').value = '';
     renderCatDialog();
-    $('catDialog').showModal();
+    $('catDialog').showModal(); sfx('open');
     $('catName').focus();
 }
 function renderCatDialog() {
@@ -77,6 +85,7 @@ $('catList').addEventListener('click', async e => {
     const c = b.dataset.del, n = state.tasks.filter(t => t.cat === c).length;
     const text = n ? `Its ${n} tasks will move to ${DEFAULT_CAT}.` : 'No tasks use this category.';
     if (!await askConfirm(text, { title: `Delete "${c}"?`, ok: 'Delete', danger: true, from: b })) return;
+    sfx('trash');
     [...state.tasks, ...state.archive].forEach(t => { if (t.cat === c) t.cat = DEFAULT_CAT; });
     delete state.catColors[c];
     if (catFilter === c) catFilter = 'All';
@@ -88,10 +97,10 @@ $('catForm').addEventListener('submit', e => {
     e.preventDefault();
     const input = $('catName'), name = input.value.trim().slice(0, 24);
     if (!name) return input.focus();
-    if (state.catColors[name]) { input.setCustomValidity('This category already exists'); return input.reportValidity(); }
-    state.catColors[name] = pickedColor;
+    if (state.catColors[name]) { sfx('error'); input.setCustomValidity('This category already exists'); return input.reportValidity(); }
+    state.catColors[name] = pickedColor; sfx('create');
     lastCat = name; commit();
     $('newCat').value = name; paintSelect();
     $('catDialog').close();
 });
-$('catClose').addEventListener('click', () => $('catDialog').close());
+$('catClose').addEventListener('click', () => { sfx('close'); $('catDialog').close(); });

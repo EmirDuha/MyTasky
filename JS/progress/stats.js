@@ -8,6 +8,7 @@
 // categories.js (catColor) and tasks.js (daysLate, setFilter, catFilter, query).
 
 let statsScope = 'active';
+let statsMode = 'charts';   // 'charts' or 'progress' (the 🏆 button on the right: level & medals, see progress.js)
 
 // priority slices in a fixed order, colored like the priority tags
 const PRIO_SLICES = [
@@ -29,7 +30,12 @@ function renderStats() {
     $('statActive').textContent = open.length;
     $('statLate').textContent = open.filter(t => daysLate(t) > 0).length;
     $('statDone').textContent = state.tasks.filter(t => t.done).length + state.archive.length;
-    document.querySelectorAll('.scope-btn').forEach(b => b.classList.toggle('on', b.dataset.scope === statsScope));
+    const charts = statsMode === 'charts';
+    document.querySelectorAll('.scope-btn').forEach(b => b.classList.toggle('on', charts && b.dataset.scope === statsScope));
+    $('progressBtn').classList.toggle('on', !charts);
+    $('statCharts').hidden = !charts;
+    $('progressPanel').hidden = charts;
+    if (!charts) return renderGrowth();
 
     const tasks = statsTasks();
     const byCat = Object.keys(state.catColors)
@@ -130,7 +136,7 @@ function openFiltered(kind, key) {
     catFilter = kind === 'cat' ? key : 'All';
     setView('tasks');
     setFilter(kind === 'prio' ? key : 'all');      // redraws the list with both filters
-    window.scrollTo({ top: $('chips').getBoundingClientRect().top + window.scrollY - 20, behavior: reduceMotion ? 'auto' : 'smooth' });
+    window.scrollTo({ top: $('chips').getBoundingClientRect().top + window.scrollY - 20, behavior: calm() ? 'auto' : 'smooth' });
 }
 
 // ----- routine heatmap: one square per day, darker = more of that day's routines done -----
@@ -188,8 +194,14 @@ $('statHeat').addEventListener('mouseleave', hideStatTip);
 
 $('statScope').addEventListener('click', e => {
     const b = e.target.closest('.scope-btn'); if (!b) return;
-    statsScope = b.dataset.scope; renderStats();
+    if (statsMode !== 'charts' || statsScope !== b.dataset.scope) sfx('tab');
+    statsScope = b.dataset.scope; statsMode = 'charts'; renderStats();
 });
 
-renderers.push(renderStats);
-renderStats();
+// 🏆 Progress: opens like its own tab in place of the charts; picking a scope goes back to the charts
+function openProgress() { statsMode = 'progress'; renderStats(); }
+$('progressBtn').addEventListener('click', () => { if (statsMode !== 'progress') sfx('tab'); openProgress(); });
+// the level next to the title takes you there too
+$('lvlBadge').addEventListener('click', () => { setView('stats'); openProgress(); });
+
+renderers.push(renderStats);          // first drawn with everything else when the app starts (main.js)

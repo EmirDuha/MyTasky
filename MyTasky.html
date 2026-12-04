@@ -27,7 +27,10 @@
             <div class="brand">
                 <img class="logo" src="img/logo.svg" alt="MyTasky logo">
                 <div>
-                    <h1>MyTasky</h1>
+                    <div class="title-row">
+                        <h1>MyTasky</h1>
+                        <button class="lvl-badge" id="lvlBadge" title="Your level">Lv 1</button>
+                    </div>
                     <div class="date" id="today"></div>
                 </div>
             </div>
@@ -38,7 +41,7 @@
                 <button class="icon-btn" id="paintBtn" title="Scratchpad">✏️</button>
                 <button class="icon-btn" id="calBtn" title="Calendar">📅</button>
                 <button class="icon-btn" id="themeBtn" title="Theme">🌙</button>
-                <button class="icon-btn" id="menuBtn" title="Save Stuff">⋯</button>
+                <button class="icon-btn" id="settingsBtn" title="Settings"><img class="ico" src="img/settings.svg" alt="Settings"></button>
             </div>
 
         </header>
@@ -67,10 +70,10 @@
                 <!-- round color dots where the browser can style dropdowns; the emoji are the fallback elsewhere -->
                 <select id="newPrio" title="Priority">
                     <button type="button"><selectedcontent></selectedcontent></button>
-                    <option value="0"><i class="dot" style="--c:var(--prio-0)"></i><span>No Priority</span></option>
-                    <option value="1"><i class="dot" style="--c:var(--prio-1)"></i><span><b class="emo">🟡 </b>Whatever</span></option>
-                    <option value="2"><i class="dot" style="--c:var(--prio-2)"></i><span><b class="emo">🟠 </b>Important</span></option>
-                    <option value="3"><i class="dot" style="--c:var(--prio-3)"></i><span><b class="emo">🔴 </b>Emergency</span></option>
+                    <option value="0"><i class="dot" style="--c:var(--prio-0)"></i>No Priority</option>
+                    <option value="1"><i class="dot" style="--c:var(--prio-1)"></i><b class="emo">🟡 </b>Whatever</option>
+                    <option value="2"><i class="dot" style="--c:var(--prio-2)"></i><b class="emo">🟠 </b>Important</option>
+                    <option value="3"><i class="dot" style="--c:var(--prio-3)"></i><b class="emo">🔴 </b>Emergency</option>
                 </select>
                 <select id="newCat" title="Category"></select>
                 <input type="date" id="newDate" title="Date">
@@ -94,7 +97,7 @@
 
         <div class="footer" id="taskFooter">
             <span id="leftText"></span>
-            <button class="link" id="archiveDone">🗄 Send to Archive</button>
+            <button class="link" id="archiveDone">Send to Archive</button>
         </div>
 
         <!-- shown instead of the footer while selecting tasks -->
@@ -142,15 +145,32 @@
                 <div class="stat-tile"><b id="statDone">0</b><span>Completed</span></div>
             </div>
 
-            <div class="tabs scope" id="statScope">
-                <button class="tab scope-btn on" data-scope="active">Active</button>
-                <button class="tab scope-btn" data-scope="done">Completed</button>
-                <button class="tab scope-btn" data-scope="all">All</button>
+            <div class="stats-bar">
+                <div class="tabs scope" id="statScope">
+                    <button class="tab scope-btn on" data-scope="active">Active</button>
+                    <button class="tab scope-btn" data-scope="done">Completed</button>
+                    <button class="tab scope-btn" data-scope="all">All</button>
+                </div>
+                <button class="progress-btn" id="progressBtn" title="Your level and medals">🏆 Progress</button>
             </div>
 
-            <div class="chart-card" id="statCat"></div>
-            <div class="chart-card" id="statPrio"></div>
-            <div class="chart-card" id="statHeat"></div>
+            <!-- Progress: the tree, the level bar and the medals (progress.js) -->
+            <div id="progressPanel" hidden>
+                <div class="chart-card tree-card">
+                    <h3 class="chart-title">Your orange tree</h3>
+                    <p class="chart-hint">Every task you finish this week hangs on it as an orange · on Monday they go into the basket</p>
+                    <div class="tree-spot" id="treeSpot"></div>
+                    <div class="tree-info" id="treeInfo"></div>
+                </div>
+                <div class="chart-card" id="levelCard"></div>
+                <div class="chart-card" id="medalCard"></div>
+            </div>
+
+            <div id="statCharts">
+                <div class="chart-card" id="statCat"></div>
+                <div class="chart-card" id="statPrio"></div>
+                <div class="chart-card" id="statHeat"></div>
+            </div>
             <div class="stat-tip" id="statTip" hidden></div>
         </section>
 
@@ -170,8 +190,58 @@
 
     </div>
 
+    <div class="reward-pop" id="rewardPop" role="status" hidden></div>
     <div class="toast" id="toast"><span id="toastMsg"></span><button id="undoBtn">Undo</button></div>
     <input type="file" id="importFile" accept=".json" hidden>
+
+    <!-- settings dialog (settings.js) -->
+    <dialog id="settingsDialog" class="settings-dialog">
+        <div class="settings-box">
+            <div class="cat-head">
+                <b class="set-title"><img class="ico" src="img/settings.svg" alt=""> Settings</b>
+                <button type="button" class="act" id="settingsClose" title="Close">✕</button>
+            </div>
+
+            <section class="set-group">
+                <h4>Sound</h4>
+                <label class="set-row">
+                    <span class="set-text"><b>Sound effects</b><small>Clicks, pops and celebrations</small></span>
+                    <input type="checkbox" class="switch" id="setSound">
+                </label>
+                <div class="set-row">
+                    <span class="set-text"><b>Timer alarm volume</b><small>The alarm rings even when sound effects are off</small></span>
+                    <div class="set-vol">
+                        <input type="range" id="setAlarmVol" min="0" max="100" step="5" aria-label="Timer alarm volume">
+                        <output id="setAlarmVolOut" for="setAlarmVol">100%</output>
+                        <button type="button" class="set-btn" id="setAlarmTest" title="Play the alarm">▶ Test</button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="set-group">
+                <h4>Effects</h4>
+                <label class="set-row">
+                    <span class="set-text"><b>Animations &amp; effects</b><small>Confetti, breaking cards, sliding tabs, pop-ups growing out of their buttons</small></span>
+                    <input type="checkbox" class="switch" id="setEffects">
+                </label>
+            </section>
+
+            <section class="set-group">
+                <h4>Data</h4>
+                <div class="set-row">
+                    <span class="set-text"><b>Backup</b><small>Save everything to a file, or bring a saved file back</small></span>
+                    <div class="set-btns">
+                        <button type="button" class="set-btn" id="setDownload">⬇ Download</button>
+                        <button type="button" class="set-btn" id="setLoad">⬆ Load</button>
+                    </div>
+                </div>
+                <div class="set-row">
+                    <span class="set-text"><b>Reset everything</b><small>Delete all tasks, routines, progress, files and settings, and start fresh</small></span>
+                    <button type="button" class="set-btn danger" id="setReset">Reset…</button>
+                </div>
+            </section>
+        </div>
+    </dialog>
 
     <!-- category dialog -->
     <dialog id="catDialog" class="cat-dialog">
@@ -333,22 +403,33 @@
         </div>
     </dialog>
 
-    <script src="js/effects.js"></script>
-    <script src="js/core.js"></script>
-    <script src="js/modal.js"></script>
-    <script src="js/sounds.js"></script>
-    <script src="js/files.js"></script>
-    <script src="js/categories.js"></script>
-    <script src="js/tasks.js"></script>
-    <script src="js/bulk.js"></script>
-    <script src="js/main.js"></script>
-    <script src="js/archive.js"></script>
-    <script src="js/routines.js"></script>
-    <script src="js/stats.js"></script>
-    <script src="js/calendar.js"></script>
-    <script src="js/paint.js"></script>
-    <script src="js/timer.js"></script>
-    <script src="js/tests.js"></script>
+    <!-- the app's code, one folder at a time. Within a folder (and between folders) the order still matters
+         a little: a file may use what the ones above it made. The first full draw waits until all are loaded.
+         js/core      app basics: state & saving, effects, pop-ups, sounds, settings, start-up -->
+    <script src="js/core/effects.js"></script>
+    <script src="js/core/core.js"></script>
+    <script src="js/core/modal.js"></script>
+    <script src="js/core/sounds.js"></script>
+    <script src="js/core/settings.js"></script>
+    <script src="js/core/main.js"></script>
+    <!-- js/tasks: the task list, select mode, categories, attachments, archive -->
+    <script src="js/tasks/files.js"></script>
+    <script src="js/tasks/categories.js"></script>
+    <script src="js/tasks/tasks.js"></script>
+    <script src="js/tasks/bulk.js"></script>
+    <script src="js/tasks/archive.js"></script>
+    <!-- js/routines: daily routines -->
+    <script src="js/routines/routines.js"></script>
+    <!-- js/progress: XP, levels, medals, the orange tree, stats -->
+    <script src="js/progress/progress.js"></script>
+    <script src="js/progress/tree.js"></script>
+    <script src="js/progress/stats.js"></script>
+    <!-- js/tools: calendar, scratchpad, stopwatch & timer -->
+    <script src="js/tools/calendar.js"></script>
+    <script src="js/tools/paint.js"></script>
+    <script src="js/tools/timer.js"></script>
+    <!-- js/tests: the in-browser test run (open the page with ?test) -->
+    <script src="js/test/tests.js"></script>
 
 </body>
 

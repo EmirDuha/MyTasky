@@ -26,6 +26,13 @@ function load() {
 function ensureLists(s) {
     if (!Array.isArray(s.archive)) s.archive = [];
     if (!Array.isArray(s.routines)) s.routines = [];
+    // progress (progress.js): XP kept from deleted things, medals won
+    if (!s.bank || typeof s.bank !== 'object') s.bank = { xp: 0, tasks: 0 };
+    if (!s.medals || typeof s.medals !== 'object') s.medals = {};
+    if (!s.xpReady) {   // data from before XP existed: finished tasks count as 100 XP, with no finish time
+        [...s.tasks, ...s.archive].forEach(t => { if (t.done && t.pts == null) t.pts = 100; });
+        s.xpReady = true;
+    }
     return s;
 }
 // ----- safe saving -----
@@ -65,10 +72,15 @@ function adoptSaved(lostChange) {
         { title: 'Updated from another window', icon: '🔄' });
     else toast('Updated from another window', false);
 }
-window.addEventListener('storage', e => { if (e.key === KEY && e.newValue) adoptSaved(false); });
+window.addEventListener('storage', e => {
+    if (e.key !== KEY) return;
+    if (e.newValue) adoptSaved(false);
+    else location.reload();          // another window reset everything: start fresh here too
+});
 
 // save + redraw everything; call after any change to state
-function commit() { ensureLists(state); ensureColors(); save(); render(); }
+// stampDone / checkRewards / announce: progress.js (XP, levels, medals)
+function commit() { ensureLists(state); ensureColors(); stampDone(); const news = checkRewards(); save(); render(); announce(news); }
 
 // other views (archive.js, routines.js, ...) register their render functions here
 const renderers = [];
@@ -130,7 +142,11 @@ function setView(v) {
     document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.dataset.view === v));
     placeSliders();   // tab bars that were hidden in the other views
 }
-$('views').addEventListener('click', e => { const b = e.target.closest('.view-btn'); if (b) setView(b.dataset.view); });
+$('views').addEventListener('click', e => {
+    const b = e.target.closest('.view-btn'); if (!b) return;
+    if (!b.classList.contains('on')) sfx('tab');
+    setView(b.dataset.view);
+});
 
 // ----- toast (optional undo button; the undo action lives in tasks.js) -----
 function toast(msg, canUndo = true) {

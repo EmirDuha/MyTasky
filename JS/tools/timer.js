@@ -10,7 +10,7 @@
 // Time is kept as start / end moments, not by counting ticks, so it stays exact while the
 // pop-up is closed, the tab is in the background, or the page is reloaded.
 // Saved separately from tasks under its own key.
-// Uses core.js ($), effects.js (popOpen, popClose, reduceMotion), modal.js (showNotice) and sounds.js (sfx).
+// Uses core.js ($), effects.js (popOpen, popClose, calm), modal.js (showNotice) and sounds.js (sfx).
 
 const TIMER_KEY = 'MyTasky.timer';
 const PRESETS = [10, 30, 60];          // minutes (any other time can be typed into the clock)
@@ -107,7 +107,7 @@ function checkAlarms() {
     const due = tm.cd.alarms.filter(a => left <= a && !tm.cd.fired.includes(a));
     if (!due.length) return;
     tm.cd.fired.push(...due);
-    sfx('chime', { always: true });            // like the main alarm, rings even when sound effects are off
+    sfx('chime', { always: true, volume: alarmVolume() });   // like the main alarm, rings even when sound effects are off
     toast(`⏰ ${fmtLeft(Math.min(...due))} left`, false);
     $('timerBtn').classList.add('ring'); setTimeout(() => $('timerBtn').classList.remove('ring'), 2000);
     changed();
@@ -155,7 +155,7 @@ function fmtMinutes(ms) {
 }
 
 // ----- sound: the alarm rings even when sound effects are switched off (sounds.js) -----
-function playAlarm() { sfx('alarm', { always: true }); }
+function playAlarm() { sfx('alarm', { always: true, volume: alarmVolume() }); }
 
 // ----- drawing -----
 function changed() { saveTimer(); renderTimer(); }
@@ -297,7 +297,7 @@ function tick(now) {
 setInterval(() => { checkAlarms(); if (tm.cd.running && Date.now() >= tm.cd.endAt) cdFinish(); else if (tm.cd.running || tm.sw.running) renderTimer(); }, 1000);  // background tabs
 
 // ----- controls -----
-$('timerTabs').addEventListener('click', e => { const b = e.target.closest('.tmode'); if (b) { tm.mode = b.dataset.mode; changed(); } });
+$('timerTabs').addEventListener('click', e => { const b = e.target.closest('.tmode'); if (b) { if (tm.mode !== b.dataset.mode) sfx('tab'); tm.mode = b.dataset.mode; changed(); } });
 $('swStart').addEventListener('click', swToggle);
 $('swLap').addEventListener('click', swLap);
 $('swReset').addEventListener('click', swReset);
@@ -331,7 +331,7 @@ function submitAlarmInput() {
     $('cdAlarmError').hidden = !problem;
     box.classList.remove('invalid'); void box.offsetWidth;            // restart the little shake
     box.classList.toggle('invalid', !!problem);
-    if (problem) return;
+    if (problem) return sfx('error');
     addAlarms([ms]);
     ['cdAlarmH', 'cdAlarmM'].forEach(id => { $(id).value = '00'; $(id).dataset.last = '00'; });
     $('cdAlarmH').focus();

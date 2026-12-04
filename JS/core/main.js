@@ -1,12 +1,14 @@
 // ===== MAIN =====
 // App-wide controls (theme, backup + reminder, keyboard shortcuts) and the first render.
+// The ⚙ Settings pop-up is in settings.js.
 
 // ----- theme -----
 function applyTheme() {
     document.body.classList.toggle('dark', !!state.dark);
+    document.body.classList.toggle('no-fx', !effectsOn());   // Settings → Effects off: no animations anywhere
     $('themeBtn').textContent = state.dark ? '☀️' : '🌙';
 }
-$('themeBtn').addEventListener('click', () => { state.dark = !state.dark; commit(); });
+$('themeBtn').addEventListener('click', () => { state.dark = !state.dark; sfx(state.dark ? 'night' : 'day'); commit(); });
 
 // ----- backup: download / load a JSON file (tasks, routines, categories, notes + scratchpad) -----
 function downloadBackup() {
@@ -17,35 +19,21 @@ function downloadBackup() {
     a.download = `tasky-${dateKey()}.json`; a.click(); URL.revokeObjectURL(a.href);
     commit();                      // remembers when you last backed up (and hides the reminder)
 }
-$('menuBtn').addEventListener('click', async () => {
-    const c = await askChoice('Menu', [
-        { value: 'download', icon: '⬇', label: 'Download backup', desc: 'Save tasks, routines, categories, notes and your scratchpad as a file' },
-        { value: 'load', icon: '⬆', label: 'Load backup', desc: 'Replace everything here with a backup file' },
-        soundOn() ? { value: 'sound', icon: '🔊', label: 'Sounds: on', desc: 'Turn sound effects off (the timer alarm still rings)' }
-                  : { value: 'sound', icon: '🔇', label: 'Sounds: off', desc: 'Turn sound effects back on' }
-    ], { from: $('menuBtn'), icon: '⋯' });
-    if (c === 'download') downloadBackup();
-    else if (c === 'load') $('importFile').click();
-    else if (c === 'sound') {
-        state.sound = !soundOn(); commit();
-        toast(soundOn() ? '🔊 Sounds on' : '🔇 Sounds off', false);
-        sfx('done');
-    }
-});
+// (the buttons for these live in ⚙ Settings → Data, settings.js)
 $('importFile').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
     try {
         const data = JSON.parse(await f.text());
         if (!Array.isArray(data.tasks)) throw 0;
         const ok = await askConfirm(`${data.tasks.length} tasks will be loaded and everything here will be replaced.`,
-            { title: 'Load this backup?', icon: '⬆', ok: 'Replace', danger: true, from: $('menuBtn') });
+            { title: 'Load this backup?', icon: '⬆', ok: 'Replace', danger: true, from: $('setLoad') });
         if (ok) {
             if (Array.isArray(data.scratchpad)) { padStrokes = data.scratchpad; padPast = []; padFuture = []; savePaint(); }
             delete data.scratchpad;
             data.rev = state.rev || 0;   // continue this window's save count (the file's may be older)
             state = data; commit();
         }
-    } catch (err) { showNotice('This file is not a MyTasky backup, or it is damaged.', { title: "Couldn't load backup", from: $('menuBtn') }); }
+    } catch (err) { showNotice('This file is not a MyTasky backup, or it is damaged.', { title: "Couldn't load backup", from: $('setLoad') }); }
     e.target.value = '';
 });
 
@@ -86,5 +74,9 @@ $('saveBarLater').addEventListener('click', () => {
 renderers.push(renderSaveBar);
 
 // ----- start -----
-$('today').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' });
-render();
+// once every file has loaded (so the scripts can be listed in any order in the HTML)
+document.addEventListener('DOMContentLoaded', () => {
+    $('today').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' });
+    ensureLists(state); ensureColors();
+    render();
+});

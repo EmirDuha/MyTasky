@@ -5,7 +5,10 @@
 // celebrate(from, size): confetti bursts out of `from` and the progress card glows.
 // slidingTabs(bar): the highlight of the selected tab slides over to the next one you pick.
 
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// keep things still: the computer asks for less motion, or Settings → Effects is off
+const osReducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function effectsOn() { return typeof state === 'undefined' || state.effects !== false; }
+function calm() { return osReducedMotion || !effectsOn(); }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // resolves when an animation ends — or once its time is up, because a browser tab in the
 // background pauses animations and would otherwise never report that they finished
@@ -41,11 +44,11 @@ function collapse(el, height) {
 }
 
 function breakCard(el) {
-    if (!el || unseen()) return Promise.resolve();
+    if (!el || unseen() || !effectsOn()) return Promise.resolve();
     el.style.pointerEvents = 'none';
     const r = el.getBoundingClientRect();
 
-    if (reduceMotion) return ended(el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }), 120);
+    if (calm()) return ended(el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }), 120);
 
     const w = r.width, h = r.height;
     const edge = crackEdge(w * (0.45 + Math.random() * 0.1), h);
@@ -107,8 +110,9 @@ function popOpen(dlg, from) {
     if (dlg.open) { dlg.getAnimations({ subtree: true }).forEach(a => a.cancel()); dlg._closing = false; dlg.close(); }
     dlg._from = from;
     dlg.showModal();
+    if (!('ownSound' in dlg.dataset)) sfx('open');     // (the question box picks its own sound, modal.js)
     placeSliders();                // tab bars inside it (e.g. the timer) find their spot
-    if (reduceMotion) return;
+    if (calm()) return;
     if (!dlg._popReady) {          // Esc: animate instead of closing at once
         dlg._popReady = true;
         dlg.addEventListener('cancel', e => { e.preventDefault(); popClose(dlg); });
@@ -124,7 +128,8 @@ function popOpen(dlg, from) {
 
 function popClose(dlg) {
     if (!dlg.open || dlg._closing) return;
-    if (reduceMotion) return dlg.close();
+    if (!('ownSound' in dlg.dataset)) sfx('close');
+    if (calm()) return dlg.close();
     dlg._closing = true;
     dlg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, pseudoElement: '::backdrop', fill: 'forwards' });
     const shrink = dlg.animate([
@@ -152,7 +157,7 @@ function celebrate(from, size = 'big') {
     const tiny = size === 'tiny';
     const card = document.querySelector('.progress-card');
     if (card && !tiny) { card.classList.remove('party'); void card.offsetWidth; card.classList.add('party'); }
-    if (reduceMotion || unseen()) return;
+    if (calm() || unseen()) return;
 
     const origin = from && from.isConnected ? from : card;
     if (!origin) return;
@@ -177,12 +182,13 @@ function celebrate(from, size = 'big') {
         const spin = (Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 720);
         const flip = 2 + Math.floor(Math.random() * 4);                          // flutter: flips over a few times
         const at = (x, y) => `translate(${x0 + x - w / 2}px,${y0 + y - h / 2}px)`;
+        const dur = tiny ? 650 + Math.random() * 300 : 1500 + Math.random() * 900;
         const fly = bit.animate([
             { transform: `${at(0, 0)} rotate(0deg) rotateX(0deg)`, opacity: 1, easing: 'cubic-bezier(.2,.75,.35,1)' },
             { transform: `${at(dx, dy)} rotate(${spin * 0.35}deg) rotateX(${flip * 120}deg)`, opacity: 1, offset: 0.28, easing: 'cubic-bezier(.45,0,.85,.6)' },
             { transform: `${at(drift, fall)} rotate(${spin}deg) rotateX(${flip * 360}deg)`, opacity: 0 }
-        ], { duration: tiny ? 650 + Math.random() * 300 : 1500 + Math.random() * 900, delay: Math.random() * 90, fill: 'both' });
-        ended(fly, 2500).then(() => bit.remove());
+        ], { duration: dur, delay: Math.random() * 90, fill: 'both' });
+        ended(fly, dur + 90).then(() => bit.remove());
     }
 }
 
@@ -207,7 +213,7 @@ function slidingTabs(bar, { over = false } = {}) {
     const place = () => {
         const btn = [...bar.children].find(el => el.classList.contains('on') && el !== pill);
         if (!btn || !bar.offsetWidth) { placed = false; pill.style.opacity = btn ? '' : '0'; return; }
-        const slide = placed && !reduceMotion;
+        const slide = placed && !calm();
         if (!slide) pill.style.transition = 'none';
         pill.style.opacity = '';
         pill.style.width = btn.offsetWidth + 'px';

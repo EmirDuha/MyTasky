@@ -36,6 +36,8 @@
     const pick = (sel, value) => { const el = q(sel); el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); };
     // wait until something is true (slow machines / heavy PDF previews need longer than others)
     const until = async (fn, ms = 3000) => { const end = Date.now() + ms; while (!fn() && Date.now() < end) await sleep(25); return fn(); };
+    // shown in the reward pop-up now, or waiting its turn
+    const announced = s => q('#rewardPop').textContent.includes(s) || rewardQueue.some(m => m.includes(s));
     const key_ = (k, target = document) => target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
 
     function addTask(title, { prio = '0', cat = 'Casual', due = '' } = {}) {
@@ -64,6 +66,7 @@
             tasks: [], archive: [], routines: []
         }, extra);
         selecting = false; picked.clear();
+        rewardQueue.length = 0;
         commit();
         view('tasks');
         click('.tab[data-f="all"]');
@@ -355,6 +358,7 @@
         check('each category in the dropdown has its color dot', gymOpt?.querySelector('.dot')?.style.getPropertyValue('--c') === 'var(--cat-9)'
             && qa('#newCat option').filter(o => !o.value.startsWith('__')).every(o => o.querySelector('.dot')));
         eq('...but the option values stay the plain names', gymOpt?.value, 'Gym');
+        check('no <span> inside dropdown options (Chrome flags it as an accessibility issue)', !q('#newCat option span, #newPrio option span'));
         check('priority options have their color dots too', [0, 1, 2, 3].every(n => q(`#newPrio option[value="${n}"] .dot`)?.style.getPropertyValue('--c') === `var(--prio-${n})`));
         check('...and the emoji only show where the dots can\'t', !CSS.supports('appearance', 'base-select') || getComputedStyle(q('#newPrio .emo')).display === 'none');
         pick('#newCat', '__manage');
@@ -595,10 +599,36 @@
         eq('Ctrl+Z undoes the clear', padStrokes.length, 3);
         q('#paintDialog').dispatchEvent(new KeyboardEvent('keydown', { key: 'e', bubbles: true }));
         eq('E picks the eraser', padBrush.tool, 'eraser');
-        let png = null; const oc = HTMLAnchorElement.prototype.click;
-        HTMLAnchorElement.prototype.click = function () { png = this.download; };
-        click('#paintSave'); HTMLAnchorElement.prototype.click = oc;
+        let png = null, pngUrl = null; const oc = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = function () { png = this.download; pngUrl = this.href; };
+        let asked = null;
+        askChoice = (title, choices) => { asked = choices.map(c => c.value); return Promise.resolve('paper'); };
+        click('#paintSave'); await sleep(0);
+        eq('⬇ asks: with paper or transparent', asked, ['paper', 'clear']);
         check('save as PNG', /^scratch-\d{4}-\d{2}-\d{2}\.png$/.test(png), png);
+        // look at a corner pixel of the saved picture (nothing is drawn there)
+        const cornerAlpha = async url => {
+            const img = new Image(); img.src = url; await img.decode();
+            const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+            const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0); return cx.getImageData(2, 2, 1, 1).data[3];
+        };
+        eq('...with the paper color behind the drawing', await cornerAlpha(pngUrl), 255);
+        askChoice = () => Promise.resolve('clear');
+        click('#paintSave'); await sleep(0);
+        check('transparent PNG gets its own name', /^scratch-\d{4}-\d{2}-\d{2}-transparent\.png$/.test(png), png);
+        eq('...and nothing behind the drawing', await cornerAlpha(pngUrl), 0);
+        const strokeAlpha = await (async () => {
+            const img = new Image(); img.src = pngUrl; await img.decode();
+            const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+            const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0);
+            const d = cx.getImageData(0, 0, cv.width, cv.height).data; let n = 0;
+            for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++; return n;
+        })();
+        check('...but the drawing itself is there', strokeAlpha > 50, strokeAlpha);
+        askChoice = () => Promise.resolve(null); png = null;
+        click('#paintSave'); await sleep(0);
+        eq('cancelling the question saves nothing', png, null);
+        askChoice = realChoice; HTMLAnchorElement.prototype.click = oc;
         click('#paintClose');
         await sleep(350);
         check('scratchpad closes', !q('#paintDialog').open);
@@ -846,27 +876,74 @@
         reset({ routines: [{ id: 'sr', title: 'R', created: dayKey(-3), done: {} }] }); view('routines');
         click(q(`li.routine .r-dot.open`));
         eq('ticking a routine: ding', lastSound(), 'ding');
+        // the sounds added for newer features
+        const heard = fn => { played.length = 0; fn(); return [...played]; };
+        reset(); played.length = 0;
+        view('routines');
+        eq('adding a routine: create', heard(() => { q('#routineTitle').value = 'Stretch'; q('#routineForm').requestSubmit(); }), ['create']);
+        view('tasks');
+        eq('switching to another view: tab', heard(() => click('.view-btn[data-view="stats"]')), ['tab']);
+        eq('...clicking the view you are on: nothing', heard(() => click('.view-btn[data-view="stats"]')), []);
+        eq('stats: the Progress button and back: tab, tab', heard(() => { click('#progressBtn'); click('#statScope [data-scope="active"]'); }), ['tab', 'tab']);
+        view('tasks');
+        eq('priority tabs: tab (and nothing for the one already on)', heard(() => { click('.tab[data-f="3"]'); click('.tab[data-f="3"]'); click('.tab[data-f="all"]'); }), ['tab', 'tab']);
+        eq('theme: night, then day', heard(() => { click('#themeBtn'); click('#themeBtn'); }), ['night', 'day']);
+        addTask('S1'); addTask('S2');
+        click(card('S1').querySelector('.chev'));
+        eq('adding a subtask: blip', heard(() => { q('.sub-add input').value = 'x'; q('.sub-add').requestSubmit(); }), ['blip']);
+        eq('removing a subtask: trash', heard(() => click(q('li.sub [data-a=subdel]'))), ['trash']);
+        eq('select mode: select, pick, unpick, pick all, deselect', heard(() => {
+            click('#selectBtn'); click(card('S1')); click(card('S1')); click('#bulkAll'); click('#selectBtn');
+        }), ['select', 'pick', 'unpick', 'pick', 'deselect']);
+        click('#selectBtn'); click(card('S1'));
+        askChoice = () => Promise.resolve('2');
+        played.length = 0; click('#bulkBar [data-b="prio"]'); await sleep(0);
+        eq('bulk change: stamp', [...played], ['stamp']);
+        askChoice = realChoice; key_('Escape');
+        eq('opening and closing a pop-up: open, close', heard(() => { click('#calBtn'); click('#calClose'); }), ['open', 'close']);
+        await sleep(400);
+        // (the test run swaps askConfirm / showNotice for stand-ins, so open the real box directly)
+        played.length = 0; openModal({ title: 'Gone?', cancel: 'Cancel', danger: true }, false); answerModal(false);
+        eq('a delete question: warn', [...played], ['warn']);
+        played.length = 0; openModal({ title: 'Heads up', text: 'Oops' }, undefined); answerModal(undefined);
+        eq('a notice that something went wrong: error', [...played], ['error']);
+        played.length = 0; openModal({ title: 'Pick', choices: [{ value: 'a', label: 'A' }], cancel: 'Cancel' }, null); answerModal(null);
+        eq('a menu: open', [...played], ['open']);
+        await sleep(400);
+        played.length = 0; openCats(); typeInto('#catName', 'Casual'); q('#catForm').requestSubmit();
+        eq('a category that already exists: open, error', [...played], ['open', 'error']);
+        played.length = 0; typeInto('#catName', 'Hobby'); q('#catForm').requestSubmit();
+        eq('a new category: create', [...played], ['create']);
+        reset({ tasks: [{ id: 'lv', title: 'Level me', done: false, prio: 0, cat: 'Casual', due: '' }] });
+        state.bank.xp = 250; commit(); played.length = 0;
+        click(card('Level me').querySelector('[data-a=toggle]'));
+        await sleep(450);
+        check('reaching a new level: the fanfare plays after the tick', played.includes('levelup') && played.indexOf('levelup') > played.indexOf('cheer'), played.join());
+        await sleep(1000);
+        check('...and the medal clink after the fanfare', played.includes('medal') && played.indexOf('medal') > played.indexOf('levelup'), played.join());
+        check('finishing everything throws confetti with its cheer', played.includes('confetti'));
         // the recipes themselves: rendered offline, each must be audible and must not clip
+        // (started at 0.05 + 0.1, which isn't exactly 0.15: that rounding slip used to let a loud click through)
         for (const name of Object.keys(SOUNDS)) {
-            const c = new OfflineAudioContext(1, 44100 * 1.3, 44100);
-            SOUNDS[name](c, c.destination, 0.05);
+            const c = new OfflineAudioContext(1, 44100 * 1.4, 44100);
+            SOUNDS[name](c, c.destination, 0.05 + 0.1);
             const data = (await c.startRendering()).getChannelData(0);
             let peak = 0; for (const v of data) peak = Math.max(peak, Math.abs(v));
             check(`"${name}" is audible and doesn't clip`, peak > 0.02 && peak < 0.5, peak.toFixed(3));
         }
-        // switching sounds off from the ⋯ menu
-        askChoice = () => Promise.resolve('sound');
-        click('#menuBtn'); await sleep(0);
-        check('⋯ → Sounds turns them off (and is saved with your data)', state.sound === false && !soundOn() && q('#toastMsg').textContent.includes('off'));
+        // switching sounds off in ⚙ Settings
+        click('#settingsBtn'); click('#setSound');
+        check('Settings → Sound effects off (and it is saved with your data)', state.sound === false && !soundOn() && !q('#setSound').checked);
         let realPlays = 0; const realRecipe = SOUNDS.done, realAlarmRecipe = SOUNDS.alarm;
         SOUNDS.done = () => { realPlays++; }; SOUNDS.alarm = () => { realPlays += 100; };
         realSfx('done');
         eq('when off, effects stay silent', realPlays, 0);
         realSfx('alarm', { always: true });
         eq('...but the timer alarm still rings', realPlays, 100);
-        click('#menuBtn'); await sleep(0);
-        check('...and the menu turns them back on', soundOn());
-        SOUNDS.done = realRecipe; SOUNDS.alarm = realAlarmRecipe; askChoice = realChoice;
+        click('#setSound');
+        check('...and the switch turns them back on', soundOn() && q('#setSound').checked);
+        click('#settingsClose'); await sleep(350);
+        SOUNDS.done = realRecipe; SOUNDS.alarm = realAlarmRecipe;
 
         group = 'Backup';
         reset(); addTask('Backed up');
@@ -874,9 +951,8 @@
         const origURL = URL.createObjectURL, origClick = HTMLAnchorElement.prototype.click;
         URL.createObjectURL = b => { blob = b; return 'blob:test'; };
         HTMLAnchorElement.prototype.click = function () { fileName = this.download; };
-        askChoice = () => Promise.resolve('download');
-        click('#menuBtn'); await sleep(0);
-        URL.createObjectURL = origURL; HTMLAnchorElement.prototype.click = origClick; askChoice = realChoice;
+        click('#setDownload'); await sleep(0);
+        URL.createObjectURL = origURL; HTMLAnchorElement.prototype.click = origClick;
         check('download file name', /^tasky-\d{4}-\d{2}-\d{2}\.json$/.test(fileName), fileName);
         eq('backup holds the whole state + the scratchpad', JSON.parse(await blob.text()), JSON.parse(JSON.stringify({ ...state, scratchpad: padStrokes })));
         check('remembers when you last backed up', Date.now() - state.lastBackup < 5000);
@@ -967,7 +1043,7 @@
         reset(); addTask('Keep me', { cat: 'Study' });
         askConfirm = realAsk; showNotice = realNotice; askChoice = realChoice;
         const dlg = q('#askDialog');
-        let answer = askConfirm('This cannot be undone.', { title: 'Delete it?', ok: 'Delete', danger: true, from: q('#menuBtn') });
+        let answer = askConfirm('This cannot be undone.', { title: 'Delete it?', ok: 'Delete', danger: true, from: q('#settingsBtn') });
         check('confirm opens the themed dialog', dlg.open && q('#askTitle').textContent === 'Delete it?' && q('#askText').textContent === 'This cannot be undone.');
         check('danger style + button texts', dlg.classList.contains('danger') && q('#askOk').textContent === 'Delete' && !q('#askCancel').hidden && q('#askChoices').hidden);
         check('it grows from its button', dlg.getAnimations().length > 0);
@@ -1005,10 +1081,20 @@
         click('[data-del="Study"]'); await sleep(50); click('#askOk'); await sleep(350);
         check('Delete removes it', !('Study' in state.catColors) && task('Keep me').cat === 'Casual');
         click('#catClose');
-        // backup menu uses the choice dialog
-        click('#menuBtn'); await sleep(50);
-        eq('the ⋯ menu is an in-app choice (backup ×2 + sounds)', [dlg.open, qa('.ask-choice b').map(b => b.textContent)], [true, ['Download backup', 'Load backup', 'Sounds: on']]);
-        click('#askCancel'); await sleep(350);
+        // one question right after another (e.g. Reset: "backup?" then "really?")
+        openModal({ title: 'First', choices: [{ value: 'a', label: 'A' }], cancel: 'Cancel' }, null);
+        answerModal('a');
+        const second = openModal({ title: 'Second?', cancel: 'Cancel' }, false);
+        let secondAnswer = 'none'; second.then(v => secondAnswer = v);
+        await sleep(60);
+        eq('a question asked right after another isn\'t answered "no" by the first one closing', secondAnswer, 'none');
+        answerModal(true); await sleep(0);
+        eq('...it gets the real answer', secondAnswer, true);
+        await sleep(350);
+        // Settings → Reset asks with the in-app boxes too
+        click('#settingsBtn'); click('#setReset'); await sleep(50);
+        eq('Reset asks in-app first (backup or not)', [dlg.open, qa('.ask-choice b').map(b => b.textContent)], [true, ['Download a backup first', 'Reset without a backup']]);
+        click('#askCancel'); await sleep(350); click('#settingsClose'); await sleep(350);
         eq('the browser\'s grey boxes were never used', nativeCalls, []);
 
         group = 'Celebration';
@@ -1202,6 +1288,204 @@
         await sleep(100);
         check('the icon files load', tIco.naturalWidth > 0 && aIco.naturalWidth > 0 && aEmpty.naturalWidth > 0);
         view('tasks');
+
+        group = 'XP & levels';
+        eq('level costs grow: 300, 360, 420 …', [levelCost(1), levelCost(2), levelCost(3)], [300, 360, 420]);
+        check('...until level 100, then stay the same', levelCost(99) < levelCost(100) && levelCost(100) === levelCost(101) && levelCost(100) === levelCost(250));
+        eq('299 XP is still level 1', levelOf(299), { level: 1, into: 299, need: 300 });
+        eq('300 XP is level 2', levelOf(300), { level: 2, into: 0, need: 360 });
+        check('XP far past level 100 keeps counting levels', levelOf(1e7).level > 1000);
+        reset(); addTask('On time'); addTask('Late one', { due: dayKey(-1) }); addTask('Due today', { due: dayKey(0) });
+        eq('nothing finished: 0 XP, level 1', [totalXp(), q('#lvlBadge').textContent], [0, 'Lv 1']);
+        click(card('On time').querySelector('[data-a=toggle]'));
+        check('a finished task gets its finish time', Math.abs(task('On time').doneAt - Date.now()) < 5000);
+        eq('...and 100 XP', [task('On time').pts, totalXp()], [100, 100]);
+        click(card('Late one').querySelector('[data-a=toggle]'));
+        eq('finished after its date: 50 XP', task('Late one').pts, 50);
+        click(card('Due today').querySelector('[data-a=toggle]'));
+        eq('finished on its day still counts as on time', task('Due today').pts, 100);
+        eq('250 XP so far', totalXp(), 250);
+        click(card('Late one').querySelector('[data-a=toggle]'));
+        check('un-ticking takes its XP and time away', task('Late one').pts == null && task('Late one').doneAt == null && totalXp() === 200);
+        task('On time').due = dayKey(-5); commit();
+        eq('changing the date later doesn\'t change XP already earned', task('On time').pts, 100);
+        addTask('Third'); click(card('Third').querySelector('[data-a=toggle]'));
+        eq('300 XP → level 2, shown next to the title', q('#lvlBadge').textContent, 'Lv 2');
+        check('a level-up pops up', announced("Level up! You're now level 2"), q('#rewardPop').textContent);
+        click(card('Third').querySelector('[data-a=toggle]'));
+        eq('dropping back below', q('#lvlBadge').textContent, 'Lv 1');
+        rewardQueue.length = 0; q('#rewardPop').textContent = '';
+        click(card('Third').querySelector('[data-a=toggle]'));
+        check('...and reaching it again doesn\'t celebrate twice', !announced('Level up'), q('#rewardPop').textContent);
+
+        reset(); addTask('Gone'); click(card('Gone').querySelector('[data-a=toggle]'));
+        click(card('Gone').querySelector('[data-a=del]')); await until(() => !task('Gone'));
+        eq('deleting a finished task keeps its XP', totalXp(), 100);
+        click('#undoBtn');
+        eq('undo brings it back without counting it twice', [totalXp(), state.bank.xp], [100, 0]);
+        click('#archiveDone'); view('archive');
+        eq('archiving keeps XP', totalXp(), 100);
+        click(q('#archiveList [data-a=restore]'));
+        eq('restoring makes it unfinished again: XP goes with it', totalXp(), 0);
+        view('tasks'); click(card('Gone').querySelector('[data-a=toggle]')); click('#archiveDone'); view('archive');
+        click(q('#archiveList [data-a=purge]')); await until(() => !state.archive.length);
+        eq('deleting forever from the archive keeps the XP too', totalXp(), 100);
+        view('tasks');
+
+        reset({ routines: [{ id: 'rx', title: 'Read', created: dayKey(-3), done: { [dayKey(-2)]: true, [dayKey(-1)]: true, [dayKey(0)]: true } }] });
+        eq('routine days that are over pay 10 XP each (today not yet)', totalXp(), 20);
+        state.routines = []; bankRoutine({ id: 'rx', title: 'Read', created: dayKey(-3), done: { [dayKey(-2)]: true, [dayKey(-1)]: true } }); commit();
+        eq('deleting a routine keeps its XP', totalXp(), 20);
+
+        reset();
+        state = { dark: false, catColors: { Casual: 1 }, routines: [], archive: [{ id: 'old1', title: 'Old', done: true, prio: 0, cat: 'Casual', due: '', archivedAt: 1 }],
+            tasks: [{ id: 'old2', title: 'Older', done: true, prio: 0, cat: 'Casual', due: '' }, { id: 'old3', title: 'Open', done: false, prio: 0, cat: 'Casual', due: '' }] };
+        rewardQueue.length = 0; q('#rewardPop').textContent = '';
+        commit();
+        check('old finished tasks count 100 XP each, without a made-up finish time', find('old2').pts === 100 && find('old2').doneAt == null && totalXp() === 200);
+        check('...and that first look doesn\'t throw a level-up party', !announced('Level up'));
+        eq('...but medals already earned are handed out', !!state.medals.first, true);
+
+        group = 'Medals';
+        reset();
+        check('no medals at the start', !Object.keys(state.medals).length);
+        addTask('M1', { due: dayKey(3) }); click(card('M1').querySelector('[data-a=toggle]'));
+        check('first task finished: First Step', state.medals.first);
+        check('...announced', announced('New medal: First Step'));
+        const st = rewardStats();
+        eq('finishing before its date counts for Early Bird, on time and same day', [st.early, st.onTime, st.sameDay], [1, 1, 1]);
+        ['M2', 'M3', 'M4', 'M5'].forEach(n => addTask(n));
+        ['M2', 'M3', 'M4', 'M5'].forEach(n => click(card(n).querySelector('[data-a=toggle]')));
+        check('every task on a list of 5 done: Clean Slate', state.medals.clean);
+        const firstWon = state.medals.first;
+        click(card('M1').querySelector('[data-a=toggle]'));
+        eq('a medal stays once won', state.medals.first, firstWon);
+
+        group = 'Progress tab';
+        reset(); view('stats');
+        check('charts show by default', shown(q('#statCharts')) && !shown(q('#progressPanel')));
+        click('#progressBtn');
+        check('🏆 Progress opens in place of the charts', !shown(q('#statCharts')) && shown(q('#progressPanel')));
+        check('...the button is on, the scope tabs are not', q('#progressBtn').classList.contains('on') && !qa('#statScope .on').length);
+        check('...with the tree spot, the level bar and the medals in that order',
+            [...q('#progressPanel').children].map(c => c.classList.contains('tree-card') ? 'tree' : c.id).join() === 'tree,levelCard,medalCard');
+        check('the level card shows the bar', q('#levelCard .lvl-bar i') && q('#levelCard').textContent.includes('0 / 300 XP'));
+        eq('every medal has a tile', qa('#medalCard .medal').length, MEDALS.length);
+        check('secret medals stay hidden until won', q('#medalCard .medal.secret') && !q('#medalCard').textContent.includes('Night Owl'));
+        click('#statScope [data-scope="all"]');
+        check('a scope tab goes back to the charts', shown(q('#statCharts')) && !shown(q('#progressPanel')) && !q('#progressBtn').classList.contains('on'));
+        view('tasks'); click('#lvlBadge');
+        check('the level next to the title opens the Progress tab', q('.view[data-view="stats"]').classList.contains('on') && shown(q('#progressPanel')));
+        click('#statScope [data-scope="active"]'); view('tasks');
+        check('the header only shows the level', /^Lv \d+$/.test(q('#lvlBadge').textContent));
+        check('below level 100 the badge is orange', !q('#lvlBadge').classList.contains('gold'));
+        let xp100 = 0; for (let L = 1; L < 100; L++) xp100 += levelCost(L);
+        state.bank.xp = xp100; commit();
+        view('stats'); click('#progressBtn');
+        check('level 100: the badge turns gold', q('#lvlBadge').textContent === 'Lv 100' && q('#lvlBadge').classList.contains('gold'));
+        check('...and so does the big circle on the Progress tab', q('#levelCard .lvl-num').classList.contains('gold'));
+        state.bank.xp = xp100 + levelCost(100) * 5; commit();
+        check('...and stays gold above it', q('#lvlBadge').textContent === 'Lv 105' && q('#lvlBadge').classList.contains('gold'));
+        state.bank.xp = xp100 - 1; commit();
+        check('level 99 is still orange', q('#lvlBadge').textContent === 'Lv 99' && !q('#lvlBadge').classList.contains('gold') && !q('#levelCard .lvl-num').classList.contains('gold'));
+        click('#statScope [data-scope="active"]'); view('tasks');
+        state.bank.xp = 0; commit();
+
+        group = 'Orange tree';
+        eq('stages by level', [1, 4, 5, 15, 30, 50, 99, 100, 250].map(l => treeStage(l).name),
+            ['Seedling', 'Seedling', 'Sapling', 'Young tree', 'Blossoming tree', 'Orange tree', 'Orange tree', 'Golden tree', 'Golden tree']);
+        check('it keeps growing until level 50, then stays full size', treeSize(1, 0) === 0 && treeSize(25, 0.5) > treeSize(25, 0) && treeSize(50, 0) === 1 && treeSize(200, 0) === 1);
+        reset(); view('stats'); click('#progressBtn');
+        check('the tree is drawn on the Progress tab', q('#treeSpot svg.tree-svg') && q('#treeInfo').textContent.includes('Seedling'));
+        eq('no oranges yet', qa('#treeSpot .t-orange').length, 0);
+        const lastWeek = new Date(); lastWeek.setDate(lastWeek.getDate() - mondayIndex(lastWeek) - 2);
+        state.tasks = [
+            { id: 'tw1', title: 'Water plants', done: true, prio: 0, cat: 'Casual', due: '', created: Date.now(), doneAt: Date.now(), pts: 100 },
+            { id: 'tw2', title: 'Pay rent', done: true, prio: 0, cat: 'Casual', due: '', created: Date.now(), doneAt: Date.now() - 1000, pts: 100 },
+            { id: 'tl1', title: 'Old one', done: true, prio: 0, cat: 'Casual', due: '', created: lastWeek.getTime(), doneAt: lastWeek.getTime(), pts: 100 },
+            { id: 'to1', title: 'Still open', done: false, prio: 0, cat: 'Casual', due: '' }];
+        treeSeen = null;     // as if the app had just been opened with these
+        commit();
+        eq('each task finished this week is one orange', qa('#treeSpot .t-orange').length, 2);
+        eq('...named after its task (hover)', qa('#treeSpot .t-orange title').map(x => x.textContent).sort(), ['Pay rent', 'Water plants']);
+        check('last week\'s is already in the basket', q('#treeInfo').textContent.includes('Basket 1') && q('#treeSpot .t-count').textContent === '1');
+        check('the oranges shown at the start don\'t pop in again', !q('#treeSpot .t-orange.new'));
+        task('Still open').done = true; commit();
+        check('a newly finished task pops onto the tree', qa('#treeSpot .t-orange.new').length === 1 && q('#treeSpot .t-orange.new title').textContent === 'Still open');
+        state.tasks = Array.from({ length: 20 }, (_, i) => ({ id: 'm' + i, title: 'Many ' + i, done: true, prio: 0, cat: 'Casual', due: '', created: Date.now(), doneAt: Date.now() - i, pts: 1 }));   // tiny XP: stay a seedling
+        commit();
+        check('a seedling can\'t hold oranges: they wait on the grass (14 shown + the rest counted)',
+            qa('#treeSpot .t-orange').length === 14 && q('#treeSpot .t-more').textContent === '+6 more on the grass', q('#treeSpot .t-more')?.textContent);
+        let xp30 = 0; for (let L = 1; L < 30; L++) xp30 += levelCost(L);
+        state.bank.xp = xp30; commit();
+        check('a bigger tree holds them on its branches', qa('#treeSpot .t-crown .t-orange, #treeSpot .t-sway .t-orange').length > 0 && !q('#treeSpot .t-more'));
+        check('blossoms from level 30', qa('#treeSpot .t-flower').length > 5 && q('#treeInfo').textContent.includes('Blossoming tree'));
+        let xpGold = 0; for (let L = 1; L < 100; L++) xpGold += levelCost(L);
+        state.bank.xp = xpGold; commit();
+        check('level 100: a golden tree with twinkles', q('#treeSpot svg').classList.contains('gold') && qa('#treeSpot .t-twinkle').length > 0);
+        state.bank.xp = 0;
+        click('#statScope [data-scope="active"]'); view('tasks');
+
+        group = 'Settings';
+        reset();
+        check('⚙ in the header opens Settings', (click('#settingsBtn'), q('#settingsDialog').open));
+        check('...showing what is set now', q('#setSound').checked && q('#setEffects').checked && q('#setAlarmVol').value === '100' && q('#setAlarmVolOut').textContent === '100%');
+        // timer alarm volume
+        typeInto('#setAlarmVol', '40'); q('#setAlarmVol').dispatchEvent(new Event('change'));
+        check('alarm volume is saved (0–1)', state.alarmVolume === 0.4 && alarmVolume() === 0.4 && q('#setAlarmVolOut').textContent === '40%');
+        let heardVol = null; const realAlarmR = SOUNDS.alarm, realChimeR = SOUNDS.chime;
+        SOUNDS.alarm = SOUNDS.chime = (c, out) => { heardVol = out.gain ? out.gain.value : 1; };
+        sfx = realSfx;
+        realSfx('alarm', { always: true, volume: alarmVolume() });
+        check('the timer alarm plays at that volume', Math.abs(heardVol - 0.4) < 0.001, heardVol);
+        heardVol = null; state.sound = false;
+        realSfx('alarm', { always: true, volume: alarmVolume() });
+        check('...even with sound effects off', Math.abs(heardVol - 0.4) < 0.001);
+        heardVol = null; click('#setAlarmTest');
+        check('▶ Test plays it', Math.abs(heardVol - 0.4) < 0.001);
+        state.sound = true;
+        typeInto('#setAlarmVol', '0'); q('#setAlarmVol').dispatchEvent(new Event('change'));
+        heardVol = 'silent'; realSfx('alarm', { always: true, volume: alarmVolume() });
+        check('0 means off', alarmVolume() === 0 && heardVol === 'silent' && q('#setAlarmVolOut').textContent === 'Off');
+        SOUNDS.alarm = realAlarmR; SOUNDS.chime = realChimeR; sfx = (name) => played.push(name);
+        state.alarmVolume = 1;
+        // effects
+        click('#setEffects');
+        check('Effects off: saved, and the whole page stands still', state.effects === false && !effectsOn() && calm() && document.body.classList.contains('no-fx'));
+        check('...CSS animations are switched off', getComputedStyle(q('.lvl-badge')).transitionDuration === '0s');
+        click('#settingsClose');
+        check('...pop-ups close at once (no shrinking)', !q('#settingsDialog').open);
+        click('#calBtn');
+        check('...and open without growing', q('#calDialog').open && !q('#calDialog').getAnimations().length);
+        click('#calClose');
+        addTask('Calm one'); addTask('Calm two');
+        const confBefore = qa('.confetti').length;
+        click(card('Calm one').querySelector('[data-a=toggle]'));
+        eq('...no confetti', qa('.confetti').length, confBefore);
+        click(card('Calm two').querySelector('[data-a=del]')); await sleep(30);
+        check('...a deleted card is simply gone (no breaking)', !task('Calm two') && !qa('.fx-piece').length);
+        click('#undoBtn');
+        click('#settingsBtn'); click('#setEffects');
+        check('Effects back on', effectsOn() && !document.body.classList.contains('no-fx'));
+        click('#settingsClose'); await sleep(350);
+        // reset everything (wiping is stubbed here, so your real data is safe)
+        const realWipe = wipeAll, realDl = downloadBackup; let wiped = 0, backedUp = 0;
+        wipeAll = () => { wiped++; }; downloadBackup = () => { backedUp++; };
+        const realAC = askConfirm;
+        askChoice = () => Promise.resolve(null);
+        await resetEverything();
+        eq('Reset: cancelling the first question does nothing', [wiped, backedUp], [0, 0]);
+        askChoice = () => Promise.resolve('reset'); askConfirm = () => Promise.resolve(false);
+        await resetEverything();
+        eq('...saying no the second time does nothing', [wiped, backedUp], [0, 0]);
+        askConfirm = () => Promise.resolve(true);
+        await resetEverything();
+        eq('...yes twice wipes everything', [wiped, backedUp], [1, 0]);
+        askChoice = () => Promise.resolve('backup');
+        await resetEverything();
+        eq('..."download a backup first" saves the file before wiping', [wiped, backedUp], [2, 1]);
+        wipeAll = realWipe; downloadBackup = realDl; askConfirm = realAC; askChoice = realChoice;
+        check('the wipe removes every MyTasky key and the files database', /KEY, PAINT_KEY, TIMER_KEY, SNOOZE_KEY/.test(String(realWipe)) && /deleteDatabase\(FILE_DB\)/.test(String(realWipe)));
 
         group = 'English everywhere';
         eq('the date under the title is in English', q('#today').textContent, new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' }));
