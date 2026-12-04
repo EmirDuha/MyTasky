@@ -1,18 +1,14 @@
 // ===== ROUTINES =====
 // Daily habits checked off per day, shown as a Mon–Sun attendance grid.
 // state.routines = [{ id, title, created: 'YYYY-MM-DD', done: { 'YYYY-MM-DD': true } }]
-// Uses helpers from core.js / effects.js: state, $, esc, uid, commit, renderers, breakCard.
+// Uses core.js (state, $, esc, uid, commit, renderers, dateKey, mondayIndex, WEEKDAYS, editInline)
+// and effects.js (breakCard).
 
-const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 let weekOffset = 0; // 0 = this week, -1 = last week, ...
-
-const pad = n => String(n).padStart(2, '0');
-const dkey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const todayKey = () => dkey(new Date());
 
 function weekDays(offset) {
     const start = new Date(); start.setHours(0, 0, 0, 0);
-    start.setDate(start.getDate() - (start.getDay() + 6) % 7 + offset * 7); // back to Monday
+    start.setDate(start.getDate() - mondayIndex(start) + offset * 7); // back to Monday
     return Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
 }
 
@@ -29,18 +25,17 @@ const isDone = s => s === 'done' || s === 'marked';
 
 // done / missed since the routine was created (today counts only once it's done)
 function allTimeStats(r) {
-    const today = todayKey();
+    const today = dateKey();
     let done = 0, missed = 0;
-    for (const d = new Date(r.created + 'T00:00'); dkey(d) <= today; d.setDate(d.getDate() + 1)) {
-        const s = dayState(r, dkey(d), today);
+    for (const d = new Date(r.created + 'T00:00'); dateKey(d) <= today; d.setDate(d.getDate() + 1)) {
+        const s = dayState(r, dateKey(d), today);
         if (isDone(s)) done++; else if (s === 'missed') missed++;
     }
     return { done, missed };
 }
 
 function renderRoutines() {
-    if (!Array.isArray(state.routines)) state.routines = [];
-    const today = todayKey(), days = weekDays(weekOffset), keys = days.map(dkey);
+    const today = dateKey(), days = weekDays(weekOffset), keys = days.map(d => dateKey(d));
     const fmt = d => d.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
 
     $('routineBadge').textContent = state.routines.filter(r => dayState(r, today, today) === 'open').length || '';
@@ -53,7 +48,7 @@ function renderRoutines() {
     }
 
     const head = `<div class="r-row r-head"><span></span>${days.map((d, i) =>
-        `<span class="r-day ${keys[i] === today ? 'today' : ''}"><b>${DOW[i]}</b><small>${d.getDate()}</small></span>`).join('')}
+        `<span class="r-day ${keys[i] === today ? 'today' : ''}"><b>${WEEKDAYS[i]}</b><small>${d.getDate()}</small></span>`).join('')}
         <span class="r-score">Week</span></div>`;
 
     const rows = state.routines.map(r => {
@@ -63,7 +58,7 @@ function renderRoutines() {
         const all = allTimeStats(r);
         const cells = keys.map((k, i) => {
             const s = states[i], off = s !== 'open' && s !== 'marked'; // only today is clickable
-            return `<button class="r-dot ${s}" data-day="${k}" ${off ? 'disabled' : ''} title="${DOW[i]} · ${s}">${isDone(s) ? '✓' : ''}</button>`;
+            return `<button class="r-dot ${s}" data-day="${k}" ${off ? 'disabled' : ''} title="${WEEKDAYS[i]} · ${s}">${isDone(s) ? '✓' : ''}</button>`;
         }).join('');
         return `<li class="r-row routine" data-id="${r.id}">
           <div class="r-name"><span class="title" title="Double-click to rename">${esc(r.title)}</span>
@@ -81,7 +76,7 @@ $('routineForm').addEventListener('submit', e => {
     e.preventDefault();
     const input = $('routineTitle'), title = input.value.trim();
     if (!title) return input.focus();
-    state.routines.push({ id: uid(), title: title.slice(0, 60), created: todayKey(), done: {} });
+    state.routines.push({ id: uid(), title: title.slice(0, 60), created: dateKey(), done: {} });
     input.value = ''; weekOffset = 0; commit(); input.focus();
 });
 
@@ -105,10 +100,7 @@ $('routineGrid').addEventListener('click', e => {
 $('routineGrid').addEventListener('dblclick', e => {
     const el = e.target.closest('.r-name .title'); if (!el) return;
     const r = state.routines.find(x => x.id === el.closest('li.routine').dataset.id);
-    el.contentEditable = true; el.focus(); document.getSelection().selectAllChildren(el);
-    const finish = keep => { el.contentEditable = false; const v = el.textContent.trim(); if (keep && v) r.title = v.slice(0, 60); commit(); };
-    el.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); el.blur(); } if (ev.key === 'Escape') { el.onblur = null; finish(false); } };
-    el.onblur = () => finish(true);
+    editInline(el, 60, v => { r.title = v; });
 });
 
 // week navigation
@@ -116,8 +108,8 @@ $('weekPrev').addEventListener('click', () => { weekOffset--; renderRoutines(); 
 $('weekNext').addEventListener('click', () => { if (weekOffset < 0) { weekOffset++; renderRoutines(); } });
 
 // if the app stays open past midnight, move "today" along
-let shownDay = todayKey();
-setInterval(() => { if (todayKey() !== shownDay) { shownDay = todayKey(); renderRoutines(); } }, 60000);
+let shownDay = dateKey();
+setInterval(() => { if (dateKey() !== shownDay) { shownDay = dateKey(); renderRoutines(); } }, 60000);
 
 renderers.push(renderRoutines);
 renderRoutines();

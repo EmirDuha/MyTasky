@@ -142,14 +142,11 @@
   .chip.on .dot{box-shadow:0 0 0 1.5px #fff}
   /* priority tags: horizontal gradients yellow → orange → red */
   .tag.prio{border:none;text-shadow:0 1px 0 rgba(0,0,0,.08)}
-  .tag.prio-1{background:linear-gradient(90deg,#ffe48a,#ffc93c);color:#7a4f00}
-  .tag.prio-2{background:linear-gradient(90deg,#ffb04a,#ff7a1a);color:#fff}
-  .tag.prio-3{background:linear-gradient(90deg,#ff7a45,#e63946);color:#fff}
+  /* (the selected priority filter tab uses the same gradients) */
+  .tag.prio-1,.tab.on[data-f="1"]{background:linear-gradient(90deg,#ffe48a,#ffc93c);color:#7a4f00}
+  .tag.prio-2,.tab.on[data-f="2"]{background:linear-gradient(90deg,#ffb04a,#ff7a1a);color:#fff}
+  .tag.prio-3,.tab.on[data-f="3"]{background:linear-gradient(90deg,#ff7a45,#e63946);color:#fff}
   li.done .tag.prio,li.task.arch .tag.prio{opacity:.55}
-  /* priority filter tabs use the same gradients when selected */
-  .tab.on[data-f="1"]{background:linear-gradient(90deg,#ffe48a,#ffc93c);color:#7a4f00}
-  .tab.on[data-f="2"]{background:linear-gradient(90deg,#ffb04a,#ff7a1a);color:#fff}
-  .tab.on[data-f="3"]{background:linear-gradient(90deg,#ff7a45,#e63946);color:#fff}
   .tag.late{background:#ffe0d9;color:#d63c1c}
   .tag.today{background:var(--orange);color:#fff}
   body.dark .tag.late{background:#5a2418;color:#ffb3a1}
@@ -275,12 +272,15 @@
   .fx-layer{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
   .fx-piece{pointer-events:none;will-change:transform,opacity}
 
-  /* calendar dialog */
-  .cal-dialog{
-    border:none;border-radius:var(--radius);padding:0;width:min(400px,94vw);overflow:visible;
+  /* dialogs (calendar + categories) share the same look */
+  .cal-dialog,.cat-dialog{
+    border:none;border-radius:var(--radius);padding:0;
     background:var(--card);color:var(--text);box-shadow:0 20px 50px rgba(0,0,0,.25);
   }
-  .cal-dialog::backdrop{background:rgba(59,42,31,.35);backdrop-filter:blur(2px)}
+  .cal-dialog::backdrop,.cat-dialog::backdrop{background:rgba(59,42,31,.35);backdrop-filter:blur(2px)}
+
+  /* calendar dialog */
+  .cal-dialog{width:min(400px,94vw);overflow:visible}
   .cal-box{position:relative;padding:18px}
   .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
   #calTitle{font-size:16px}
@@ -308,11 +308,7 @@
   .tip-item .tag{font-size:10.5px}
 
   /* category dialog */
-  .cat-dialog{
-    border:none;border-radius:var(--radius);padding:0;width:min(380px,92vw);
-    background:var(--card);color:var(--text);box-shadow:0 20px 50px rgba(0,0,0,.25);
-  }
-  .cat-dialog::backdrop{background:rgba(59,42,31,.35);backdrop-filter:blur(2px)}
+  .cat-dialog{width:min(380px,92vw)}
   .cat-box{padding:18px}
   .cat-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
   .cat-list{max-height:220px;overflow:auto;gap:2px;margin-bottom:14px}

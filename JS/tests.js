@@ -80,7 +80,7 @@
         eq('add form is cleared', [q('#newTitle').value, q('#newPrio').value, q('#newDate').value], ['', '0', '']);
         check('card stripe uses the category color', card('High').style.getPropertyValue('--c') === 'var(--cat-4)', card('High').style.getPropertyValue('--c'));
         check('category name is not written on the card', !card('High').textContent.includes('Erasmus'));
-        eq('priority tag text and class', [card('High').querySelector('.tag.prio').textContent, card('High').querySelector('.tag.prio').className], ['Say Wallahi', 'tag prio prio-3']);
+        eq('priority tag text and class', [card('High').querySelector('.tag.prio').textContent, card('High').querySelector('.tag.prio').className], ['Emergency', 'tag prio prio-3']);
 
         click(card('None').querySelector('[data-a=prio]'));
         eq('⚑ cycles priority 0 → 1', task('None').prio, 1);
@@ -104,7 +104,7 @@
         click('.tab[data-f="1"]');
         eq('priority tab shows only that priority', titles(), ['Low', 'Low2']);
         click('.tab[data-f="0"]');
-        eq('Pffft tab shows tasks without priority', titles(), ['None']);
+        eq('No Priority tab shows tasks without priority', titles(), ['None']);
         click('.tab[data-f="3"]');
         addTask('Another low', { prio: '1' });
         eq('adding another priority switches to All', q('.tab.on').dataset.f, 'all');

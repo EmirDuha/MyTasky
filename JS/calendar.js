@@ -2,12 +2,10 @@
 // Month view opened from the header. Days with due tasks show their number in a
 // category color; hovering lists every task due that day.
 // Color rule: highest priority wins; on a tie, the alphabetically first title wins.
-// Uses helpers from core.js / categories.js: state, $, esc, catColor, PRIO, renderers.
+// Uses core.js (state, $, esc, renderers, dateKey, mondayIndex, WEEKDAYS, prioTag) and categories.js (catColor).
 
 let calMonth = new Date();
 
-const calKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const CAL_DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 // tasks grouped by due date, each list ordered: priority high→low, then title A→Z
 function tasksByDay() {
@@ -23,13 +21,13 @@ function renderCalendar() {
     $('calTitle').textContent = calMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
     const first = new Date(y, m, 1);
-    const lead = (first.getDay() + 6) % 7;                    // days shown from the previous month
+    const lead = mondayIndex(first);                    // days shown from the previous month
     const weeks = Math.ceil((lead + new Date(y, m + 1, 0).getDate()) / 7);
-    const today = calKey(new Date()), byDay = tasksByDay();
+    const today = dateKey(), byDay = tasksByDay();
 
-    let html = CAL_DOW.map(d => `<div class="cal-wd">${d}</div>`).join('');
+    let html = WEEKDAYS.map(d => `<div class="cal-wd">${d}</div>`).join('');
     for (let i = 0; i < weeks * 7; i++) {
-        const d = new Date(y, m, 1 - lead + i), k = calKey(d), list = byDay[k];
+        const d = new Date(y, m, 1 - lead + i), k = dateKey(d), list = byDay[k];
         const cls = ['cal-day', d.getMonth() !== m && 'out', k === today && 'today', list && 'has'].filter(Boolean).join(' ');
         html += `<div class="${cls}" data-day="${k}" ${list ? `style="--c:${catColor(list[0].cat)}"` : ''}>${d.getDate()}</div>`;
     }
@@ -45,7 +43,7 @@ function showTip(cell) {
     tip.innerHTML = `<div class="tip-date">${date}</div>` + list.map(t => `
       <div class="tip-item ${t.done ? 'done' : ''}">
         <i class="dot" style="--c:${catColor(t.cat)}"></i><span class="tip-title">${esc(t.title)}</span>
-        ${PRIO[t.prio] ? `<span class="tag prio prio-${t.prio}">${PRIO[t.prio]}</span>` : ''}
+        ${prioTag(t.prio)}
       </div>`).join('');
     tip.hidden = false;
     // center under the day, kept inside the calendar box

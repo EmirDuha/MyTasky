@@ -5,7 +5,7 @@ const CATS = ['Casual', 'Project', 'Study', 'Erasmus', 'Game', 'Anime']; // star
 const DEFAULT_CAT = 'Casual'; // can't be deleted; tasks of deleted categories move here
 const PALETTE_SIZE = 20; // colors are defined in CSS as --cat-1 ... --cat-20
 
-// categories: state.catColors = { name: paletteNumber (1-20) } — this is the category list
+// ----- colors: state.catColors = { name: paletteNumber (1-20) } — this is also the category list -----
 function isValidColor(n) { return Number.isInteger(n) && n >= 1 && n <= PALETTE_SIZE; }
 function nextColor() {
     const used = new Set(Object.values(state.catColors));
@@ -22,6 +22,16 @@ function ensureColors() {
 function catColor(c) { return state.catColors && state.catColors[c] ? `var(--cat-${state.catColors[c]})` : 'transparent'; }
 function dot(c) { return `<i class="dot" style="--c:${catColor(c)}"></i>`; }
 
+// ----- category dropdown in the add-task form -----
+function renderCategorySelect() {
+    ensureColors();
+    const cats = Object.keys(state.catColors);
+    const sel = $('newCat'), cur = sel.value || DEFAULT_CAT;
+    sel.innerHTML = cats.map(c => `<option>${esc(c)}</option>`).join('') +
+        '<option value="__new">+ New Category</option><option value="__manage">⚙ Manage Categories</option>';
+    sel.value = cats.includes(cur) ? cur : DEFAULT_CAT;
+    paintSelect();
+}
 // color strip on the category dropdown shows the selected category's color
 function paintSelect() { const s = $('newCat'); s.style.setProperty('--c', catColor(s.value)); }
 
@@ -32,7 +42,7 @@ $('newCat').addEventListener('change', e => {
     lastCat = v; paintSelect();
 });
 
-// category dialog: list + delete, create with a picked color
+// ----- category dialog: list + delete, create with a picked color -----
 let pickedColor = 1;
 function openCats() {
     pickedColor = nextColor();
@@ -64,7 +74,7 @@ $('catList').addEventListener('click', e => {
     const b = e.target.closest('[data-del]'); if (!b) return;
     const c = b.dataset.del, n = state.tasks.filter(t => t.cat === c).length;
     if (!confirm(`Delete "${c}"?` + (n ? ` Its ${n} tasks will move to ${DEFAULT_CAT}.` : ''))) return;
-    [...state.tasks, ...(state.archive || [])].forEach(t => { if (t.cat === c) t.cat = DEFAULT_CAT; });
+    [...state.tasks, ...state.archive].forEach(t => { if (t.cat === c) t.cat = DEFAULT_CAT; });
     delete state.catColors[c];
     if (catFilter === c) catFilter = 'All';
     if (lastCat === c) lastCat = DEFAULT_CAT;
