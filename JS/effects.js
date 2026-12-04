@@ -2,9 +2,16 @@
 // breakCard(el): the card cracks in the middle with a zigzag, its two halves tilt
 // (broken ends down) and fall away. Returns a Promise that resolves when the
 // element can be removed from the list.
+// celebrate(from, size): confetti bursts out of `from` and the progress card glows.
+// slidingTabs(bar): the highlight of the selected tab slides over to the next one you pick.
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = ms => new Promise(r => setTimeout(r, ms));
+// resolves when an animation ends — or once its time is up, because a browser tab in the
+// background pauses animations and would otherwise never report that they finished
+const ended = (anim, ms) => Promise.race([anim.finished.catch(() => { }), wait(ms + 60)]);
+// nobody can see the page (another tab is in front): skip the show, just do the work
+const unseen = () => document.hidden;
 
 function fxLayer() {
     let layer = document.querySelector('.fx-layer');
@@ -30,15 +37,15 @@ function collapse(el, height) {
     return el.animate([
         { height: height + 'px', marginBottom: '0px' },
         { height: '0px', paddingTop: '0px', paddingBottom: '0px', marginBottom: -gap + 'px' }
-    ], { duration: 200, easing: 'ease-out', fill: 'forwards' }).finished;
+    ], { duration: 200, easing: 'ease-out', fill: 'forwards' });
 }
 
 function breakCard(el) {
-    if (!el) return Promise.resolve();
+    if (!el || unseen()) return Promise.resolve();
     el.style.pointerEvents = 'none';
     const r = el.getBoundingClientRect();
 
-    if (reduceMotion) return el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }).finished;
+    if (reduceMotion) return ended(el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }), 120);
 
     const w = r.width, h = r.height;
     const edge = crackEdge(w * (0.45 + Math.random() * 0.1), h);
@@ -58,7 +65,7 @@ function breakCard(el) {
 
         const side = i ? 1 : -1;                         // left half drifts left, right half right
         const rot = (i ? -1 : 1) * (22 + Math.random() * 14); // broken ends tip downwards
-        piece.animate([
+        const anim = piece.animate([
             { transform: 'translate(0,0) rotate(0deg)', opacity: 1, easing: 'ease-out' },
             // 1) crack: halves part a few pixels
             { transform: `translate(${side * 4}px,0) rotate(${rot * 0.06}deg)`, opacity: 1, offset: 0.12 },
@@ -67,15 +74,17 @@ function breakCard(el) {
             { transform: `translate(${side * 14}px,${h * 0.35}px) rotate(${rot * 0.75}deg)`, opacity: 1, offset: 0.5, easing: 'cubic-bezier(.5,0,1,.5)' },
             // 3) fall away
             { transform: `translate(${side * 34}px,${h + 180}px) rotate(${rot * 1.1}deg)`, opacity: 0 }
-        ], { duration: 1050, fill: 'forwards' }).finished.then(() => piece.remove());
+        ], { duration: 1050, fill: 'forwards' });
+        ended(anim, 1050).then(() => piece.remove());
     });
 
     el.style.visibility = 'hidden';
-    return wait(260).then(() => collapse(el, h));
+    return wait(260).then(() => ended(collapse(el, h), 200));
 }
 
 // break several elements one after another (e.g. emptying the archive)
 function breakAll(els, stagger = 90) {
+    if (unseen()) return Promise.resolve();
     return Promise.all([...els].map((el, i) => wait(i * stagger).then(() => breakCard(el))));
 }
 
@@ -94,8 +103,11 @@ function popTransform(dlg) {
 }
 
 function popOpen(dlg, from) {
+    // still shrinking away from the last time? finish that now, so its late close can't shut this one
+    if (dlg.open) { dlg.getAnimations({ subtree: true }).forEach(a => a.cancel()); dlg._closing = false; dlg.close(); }
     dlg._from = from;
     dlg.showModal();
+    placeSliders();                // tab bars inside it (e.g. the timer) find their spot
     if (reduceMotion) return;
     if (!dlg._popReady) {          // Esc: animate instead of closing at once
         dlg._popReady = true;
@@ -130,3 +142,86 @@ function popClose(dlg) {
         dlg._closing = false;
     });
 }
+
+// ----- celebration -----
+// Confetti in the app's warm colors pops up out of the button you pressed, then flutters down.
+// size 'big' (everything done), 'small' (today's tasks done) or 'tiny' (any task ticked off: a little pop
+// right at the tick, no glow). Reduced motion: only a soft glow (none for 'tiny').
+const CONFETTI_COLORS = ['--orange', '--prio-1', '--hm-2', '--lap-4', '--prio-3', '--cat-7'];
+function celebrate(from, size = 'big') {
+    const tiny = size === 'tiny';
+    const card = document.querySelector('.progress-card');
+    if (card && !tiny) { card.classList.remove('party'); void card.offsetWidth; card.classList.add('party'); }
+    if (reduceMotion || unseen()) return;
+
+    const origin = from && from.isConnected ? from : card;
+    if (!origin) return;
+    const r = origin.getBoundingClientRect(), x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
+    const css = getComputedStyle(document.body);
+    const colors = [...CONFETTI_COLORS.map(v => css.getPropertyValue(v).trim()).filter(Boolean), '#ffffff'];
+    const big = size === 'big', count = big ? 90 : tiny ? 14 : 38, power = big ? 1 : tiny ? 0.3 : 0.7;
+    const layer = fxLayer();
+
+    for (let i = 0; i < count; i++) {
+        const bit = document.createElement('i');
+        const kind = Math.random();
+        const [w, h] = (kind < 0.3 ? [7, 7] : kind < 0.75 ? [6, 10] : [4, 13]).map(n => tiny ? Math.ceil(n * 0.7) : n);   // dots, flakes, strips
+        bit.className = 'confetti' + (kind < 0.3 ? ' round' : '');
+        bit.style.cssText = `width:${w}px;height:${h}px;background:${colors[i % colors.length]}`;
+        layer.appendChild(bit);
+
+        const angle = (-90 + (Math.random() * 2 - 1) * (big ? 75 : 55)) * Math.PI / 180;   // mostly upwards
+        const speed = (140 + Math.random() * 230) * power;
+        const dx = Math.cos(angle) * speed, dy = Math.sin(angle) * speed;
+        const fall = dy + (tiny ? 50 + Math.random() * 40 : 280 + Math.random() * 260), drift = dx * 1.5 + (Math.random() * 60 - 30) * (tiny ? 0.3 : 1);
+        const spin = (Math.random() < 0.5 ? -1 : 1) * (360 + Math.random() * 720);
+        const flip = 2 + Math.floor(Math.random() * 4);                          // flutter: flips over a few times
+        const at = (x, y) => `translate(${x0 + x - w / 2}px,${y0 + y - h / 2}px)`;
+        const fly = bit.animate([
+            { transform: `${at(0, 0)} rotate(0deg) rotateX(0deg)`, opacity: 1, easing: 'cubic-bezier(.2,.75,.35,1)' },
+            { transform: `${at(dx, dy)} rotate(${spin * 0.35}deg) rotateX(${flip * 120}deg)`, opacity: 1, offset: 0.28, easing: 'cubic-bezier(.45,0,.85,.6)' },
+            { transform: `${at(drift, fall)} rotate(${spin}deg) rotateX(${flip * 360}deg)`, opacity: 0 }
+        ], { duration: tiny ? 650 + Math.random() * 300 : 1500 + Math.random() * 900, delay: Math.random() * 90, fill: 'both' });
+        ended(fly, 2500).then(() => bit.remove());
+    }
+}
+
+// ----- sliding tab highlight -----
+// Instead of each tab lighting up on its own, one highlight ("pill") glides from the old tab
+// to the new one. It follows the .on class, so the code that switches tabs doesn't need to know.
+//   behind (default): the pill sits under the buttons — for the joined tab bars
+//   over: an outline on top of the buttons — for the separate Tasks / Routines / ... buttons
+// On the priority tabs the pill also fades into that priority's color.
+const sliderPlacers = [];
+function placeSliders() { sliderPlacers.forEach(f => f()); }   // after a view or dialog shows up
+function slidingTabs(bar, { over = false } = {}) {
+    if (!bar || bar.classList.contains('has-slider')) return;
+    const pill = document.createElement('span');
+    pill.className = 'tab-slider' + (over ? ' over' : '');
+    pill.setAttribute('aria-hidden', 'true');
+    pill.innerHTML = '<i class="l-plain"></i><i class="l-1"></i><i class="l-2"></i><i class="l-3"></i>';
+    bar.prepend(pill);
+    bar.classList.add('has-slider');
+
+    let placed = false;        // false → jump into place without sliding (first time, or after being hidden)
+    const place = () => {
+        const btn = [...bar.children].find(el => el.classList.contains('on') && el !== pill);
+        if (!btn || !bar.offsetWidth) { placed = false; pill.style.opacity = btn ? '' : '0'; return; }
+        const slide = placed && !reduceMotion;
+        if (!slide) pill.style.transition = 'none';
+        pill.style.opacity = '';
+        pill.style.width = btn.offsetWidth + 'px';
+        pill.style.height = btn.offsetHeight + 'px';
+        pill.style.transform = `translate(${btn.offsetLeft}px,${btn.offsetTop}px)`;
+        pill.dataset.look = bar.id === 'tabs' && ['1', '2', '3'].includes(btn.dataset.f) ? btn.dataset.f : 'plain';
+        if (!slide) { void pill.offsetWidth; pill.style.transition = ''; }
+        placed = true;
+    };
+    new MutationObserver(place).observe(bar, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    new ResizeObserver(place).observe(bar);
+    sliderPlacers.push(place);
+    place();
+}
+document.querySelectorAll('.tabs').forEach(bar => slidingTabs(bar));
+document.addEventListener('visibilitychange', placeSliders);
+slidingTabs(document.getElementById('views'), { over: true });

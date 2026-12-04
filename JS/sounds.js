@@ -1,0 +1,104 @@
+// ===== SOUND EFFECTS =====
+// Small sounds made on the fly with the Web Audio API (no audio files needed).
+//   sfx('done')  → plays a sound, unless sounds are switched off (state.sound === false)
+//   sfx('alarm', { always: true }) → plays even when sounds are off (the timer alarm)
+// Each recipe draws into any audio context, so the same sounds can also be rendered offline
+// (that's how the tests check they're audible and not clipping).
+// Uses core.js (state).
+
+let audioCtx = null;
+
+// browsers only allow sound after the first click / tap, so get ready on the first one
+function unlockAudio() {
+    try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) { audioCtx = null; }
+    return audioCtx;
+}
+document.addEventListener('pointerdown', unlockAudio, { capture: true });
+
+function soundOn() { return state.sound !== false; }
+function sfx(name, { always = false } = {}) {
+    if ((!soundOn() && !always) || !SOUNDS[name]) return;
+    const ctx = unlockAudio(); if (!ctx) return;
+    try { SOUNDS[name](ctx, ctx.destination, ctx.currentTime + 0.01); } catch (e) { }
+}
+
+// ----- building blocks -----
+// a tone with a soft attack and fade-out; `to` slides the pitch
+function tone(ctx, out, t, { freq, to, dur = 0.15, type = 'sine', gain = 0.2, attack = 0.008 }) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(out);
+    o.start(t); o.stop(t + dur + 0.02);
+}
+// a burst of filtered noise (cracks, whooshes); `to` sweeps the filter
+function noise(ctx, out, t, { dur = 0.2, filter = 'bandpass', freq = 1000, to, q = 1, gain = 0.3, attack = 0.005 }) {
+    const len = Math.ceil(ctx.sampleRate * dur), buf = ctx.createBuffer(1, len, ctx.sampleRate), data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = buf; f.type = filter; f.Q.value = q;
+    f.frequency.setValueAtTime(freq, t);
+    if (to) f.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(out);
+    src.start(t); src.stop(t + dur + 0.02);
+}
+
+// ----- the sounds -----
+const SOUNDS = {
+    // task added: a small bubble pop
+    pop: (c, o, t) => tone(c, o, t, { freq: 520, to: 880, dur: 0.09, gain: 0.16 }),
+    // task done: two bright rising notes
+    done: (c, o, t) => {
+        tone(c, o, t, { freq: 880, dur: 0.14, type: 'triangle', gain: 0.18 });
+        tone(c, o, t + 0.08, { freq: 1318.5, dur: 0.26, type: 'triangle', gain: 0.17 });
+    },
+    // un-ticked: a soft falling note
+    undo: (c, o, t) => tone(c, o, t, { freq: 560, to: 360, dur: 0.14, gain: 0.13 }),
+    // subtask / lap: a tiny tick
+    tick: (c, o, t) => tone(c, o, t, { freq: 1900, dur: 0.035, type: 'triangle', gain: 0.09, attack: 0.002 }),
+    // the dial passing a minute: an even quieter tick, like a kitchen timer
+    dial: (c, o, t) => tone(c, o, t, { freq: 2600, dur: 0.018, type: 'triangle', gain: 0.045, attack: 0.001 }),
+    // card breaking: a sharp crack, a smaller one, and a low thud as the pieces fall
+    crack: (c, o, t) => {
+        noise(c, o, t, { dur: 0.09, filter: 'highpass', freq: 1800, gain: 0.24, attack: 0.002 });
+        noise(c, o, t + 0.05, { dur: 0.06, filter: 'highpass', freq: 2600, gain: 0.14, attack: 0.002 });
+        tone(c, o, t + 0.02, { freq: 150, to: 55, dur: 0.22, gain: 0.22, attack: 0.004 });
+    },
+    // sent to the archive: an airy whoosh going up
+    whoosh: (c, o, t) => noise(c, o, t, { dur: 0.38, freq: 350, to: 2600, q: 0.8, gain: 0.55, attack: 0.12 }),
+    // back from the archive: a whoosh coming down + a little note
+    restore: (c, o, t) => {
+        noise(c, o, t, { dur: 0.3, freq: 2400, to: 400, q: 0.8, gain: 0.45, attack: 0.09 });
+        tone(c, o, t + 0.2, { freq: 988, dur: 0.18, type: 'triangle', gain: 0.13 });
+    },
+    // routine ticked for today: a clear bell-like ding
+    ding: (c, o, t) => {
+        tone(c, o, t, { freq: 1046.5, dur: 0.45, gain: 0.17, attack: 0.004 });
+        tone(c, o, t, { freq: 2093, dur: 0.25, gain: 0.05, attack: 0.004 });
+    },
+    // every task done: a quick happy arpeggio
+    cheer: (c, o, t) => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
+        tone(c, o, t + i * 0.075, { freq: f, dur: i === 3 ? 0.4 : 0.16, type: 'triangle', gain: 0.15 })),
+    // timer started
+    start: (c, o, t) => {
+        tone(c, o, t, { freq: 660, dur: 0.07, type: 'triangle', gain: 0.13 });
+        tone(c, o, t + 0.07, { freq: 990, dur: 0.1, type: 'triangle', gain: 0.13 });
+    },
+    // a timer alarm (time left) is reached: a short, bright double beep
+    chime: (c, o, t) => {
+        tone(c, o, t, { freq: 1318.5, dur: 0.09, type: 'triangle', gain: 0.2, attack: 0.004 });
+        tone(c, o, t + 0.12, { freq: 1760, dur: 0.16, type: 'triangle', gain: 0.2, attack: 0.004 });
+    },
+    // countdown finished: three beeps
+    alarm: (c, o, t) => [0, 0.35, 0.7].forEach(d => tone(c, o, t + d, { freq: 880, dur: 0.25, gain: 0.25, attack: 0.02 }))
+};

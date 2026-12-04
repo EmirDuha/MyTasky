@@ -1,10 +1,14 @@
 // ===== TASKS =====
 // Task list: rendering, subtasks, notes & files, editing, drag & drop, filters, archive sending and undo.
+// (selecting several tasks at once lives in bulk.js; this file only draws the cards for it)
 
 let filter = 'all',   // 'all' or a priority number as string ('3', '2', '1', '0')
     catFilter = 'All',
     query = '',
-    lastUndo = null;  // what the toast's Undo button brings back
+    lastUndo = null,  // what the toast's Undo button brings back
+    selecting = false,      // select mode: clicking a card picks it (bulk.js)
+    picked = new Set(),     // ids of the picked tasks
+    visibleIds = [];        // ids in the order they're shown right now
 
 function find(id) { return state.tasks.find(t => t.id === id); }
 
@@ -14,6 +18,7 @@ function renderTasks() {
     renderChips();
     renderProgress();
     renderList();
+    renderBulk();
 }
 
 function renderChips() {
@@ -41,12 +46,15 @@ function renderList() {
         (catFilter === 'All' || t.cat === catFilter) &&
         matchesQuery(t, q)
     ).sort(byUrgency);
+    visibleIds = items.map(t => t.id);
+    picked.forEach(id => { if (!visibleIds.includes(id)) picked.delete(id); });   // only what you can see stays picked
     $('list').innerHTML = items.length ? items.map(taskCard).join('') :
-        `<div class="empty"><div>🧡</div>${q ? 'No tasks match your search.' : filter !== 'all' ? 'No tasks with this priority.' : 'Nothing to do so make some!'}</div>`;
+        `<div class="empty"><div>🧡</div>${q ? 'No tasks match your search.' : filter !== 'all' ? 'No tasks with this priority.' : 'Nothing to do, so add some!'}</div>`;
     document.querySelectorAll('#list .note-input').forEach(growNote);
 }
 
 function taskCard(t) {
+    if (selecting) return pickCard(t);
     return `<li class="task ${t.done ? 'done' : ''}" draggable="true" data-id="${t.id}" style="--c:${catColor(t.cat)}">
       <button class="check" data-a="toggle" title="Toggle">${t.done ? '✓' : ''}</button>
       <div class="body">
@@ -59,6 +67,19 @@ function taskCard(t) {
         <button class="act" data-a="del" title="Delete">🗑</button>
       </div>
     </li>${t.open ? subsPanel(t) : ''}`;
+}
+
+// the same card in select mode: a square tick box, no buttons, no open panel
+function pickCard(t) {
+    const on = picked.has(t.id);
+    return `<li class="task picking ${t.done ? 'done' : ''} ${on ? 'picked' : ''}" data-id="${t.id}" style="--c:${catColor(t.cat)}"
+        role="checkbox" aria-checked="${on}" tabindex="0">
+      <span class="check pick" aria-hidden="true">${on ? '✓' : ''}</span>
+      <div class="body">
+        <div class="title">${esc(t.title)}</div>
+        <div class="meta">${cardMeta(t)}</div>
+      </div>
+    </li>`;
 }
 
 function cardMeta(t) {
@@ -127,6 +148,7 @@ $('addForm').addEventListener('submit', e => {
     const title = $('newTitle').value.trim();
     if (!title) return $('newTitle').focus();
     state.tasks.unshift({ id: uid(), title, done: false, prio: +$('newPrio').value, cat: $('newCat').value, due: $('newDate').value, created: Date.now() });
+    sfx('pop');
     if (filter !== 'all' && filter !== $('newPrio').value) setFilter('all'); // keep the new task visible
     $('newTitle').value = ''; $('newDate').value = ''; $('newPrio').value = '0';
     commit(); $('newTitle').focus();
@@ -140,10 +162,14 @@ $('list').addEventListener('click', e => {
     const s = subLi && (t.subs || []).find(x => x.id === subLi.dataset.sid);
     const f = btn.dataset.fid && (t.files || []).find(x => x.id === btn.dataset.fid);
     switch (btn.dataset.a) {
-        case 'toggle': t.done = !t.done; (t.subs || []).forEach(x => x.done = t.done); commit(); break;
+        case 'toggle': t.done = !t.done; (t.subs || []).forEach(x => x.done = t.done); doneSound(t.done, btn, [t]); commit(); break;
         case 'open': t.open = !t.open; commit(); if (t.open) focusSubInput(t.id); break;
         case 'prio': t.prio = (t.prio + 1) % 4; commit(); break;
-        case 'subtoggle': if (s) { s.done = !s.done; syncParent(t); commit(); } break;
+        case 'subtoggle': if (s) {
+            const was = t.done; s.done = !s.done; syncParent(t);
+            t.done !== was ? doneSound(t.done, btn, [t]) : sfx(s.done ? 'tick' : 'undo');   // finishing the last subtask finishes the task
+            commit();
+        } break;
         case 'subdel': if (s) { t.subs = t.subs.filter(x => x !== s); syncParent(t); commit(); } break;
         case 'del': deleteTask(t, btn.closest('li.task')); break;
         case 'attach': pickFiles(t, btn); break;
@@ -152,7 +178,22 @@ $('list').addEventListener('click', e => {
     }
 });
 
+// ding + a tiny confetti pop when a task gets done, a soft note when un-ticked — and a party when it was the last one:
+//   every task done → fanfare + big confetti burst
+//   the last task due today (or late) done → small burst + a toast
+// `from` is the button that was pressed (confetti flies out of it), `changed` the tasks just finished
+function doneSound(done, from, changed = []) {
+    if (!done) return sfx('undo');
+    const dueNow = x => x.due && x.due <= dateKey();
+    if (state.tasks.every(x => x.done)) { sfx('cheer'); celebrate(from, 'big'); }
+    else if (changed.some(dueNow) && state.tasks.filter(dueNow).every(x => x.done)) {
+        sfx('cheer'); celebrate(from, 'small'); toast("That's everything for today! 🎉", false);
+    }
+    else { sfx('done'); celebrate(from, 'tiny'); }
+}
+
 function deleteTask(t, card) {
+    sfx('crack');
     const panel = card.nextElementSibling;
     const els = [card, panel && panel.classList.contains('subs') ? panel : null];
     Promise.all(els.map(breakCard)).then(() => {
@@ -230,17 +271,20 @@ $('archiveDone').addEventListener('click', () => {
     state.tasks = state.tasks.filter(t => !t.done);
     state.archive = [...tasks, ...state.archive];
     lastUndo = { tasks, idx, archived: true };
+    sfx('whoosh');
     commit(); toast(`${tasks.length} tasks sent to archive`);
 });
 
-// ----- undo (deleted task or tasks sent to the archive) -----
+// ----- undo (deleted tasks, tasks sent to the archive, bulk changes) -----
 $('undoBtn').addEventListener('click', () => {
     if (!lastUndo) return;
-    const { tasks, idx, archived } = lastUndo;
+    const { tasks = [], idx = [], archived, prev } = lastUndo;
+    // bulk edits keep a copy of each task as it was before
+    if (prev) prev.forEach(([t, old]) => { Object.keys(t).forEach(k => delete t[k]); Object.assign(t, old); });
     if (archived) {
         state.archive = state.archive.filter(a => !tasks.includes(a));
         tasks.forEach(t => delete t.archivedAt);
     }
     idx.forEach((i, k) => state.tasks.splice(i, 0, tasks[k]));
-    lastUndo = null; $('toast').classList.remove('show'); commit();
+    lastUndo = null; $('toast').classList.remove('show'); sfx('restore'); commit();
 });

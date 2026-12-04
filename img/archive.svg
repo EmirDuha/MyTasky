@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- MyTasky archive icon: a box with a lid line and an arrow going in -->
+  <defs>
+    <mask id="cut">
+      <rect width="512" height="512" fill="#fff"/>
+      <path d="M126 88 H386 L404 110 H108 Z" fill="#000"/>
+      <path d="M214 210 H298 V254 H372 L256 368 L140 254 H214 Z" fill="#000" stroke="#000" stroke-width="8" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <path mask="url(#cut)" fill="#ff7a1a" stroke="#ff7a1a" stroke-width="12" stroke-linejoin="round"
+        d="M118 64 H394 L444 126 V410 Q444 446 408 446 H104 Q68 446 68 410 V126 Z"/>
+</svg>

@@ -28,7 +28,44 @@ function ensureLists(s) {
     if (!Array.isArray(s.routines)) s.routines = [];
     return s;
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { } }
+// ----- safe saving -----
+// Every write goes through storageWrite: if the browser refuses (storage full, blocked),
+// a red bar says so instead of changes silently getting lost.
+let storageBroken = false;
+function storageWrite(key, value) {
+    try {
+        localStorage.setItem(key, value);
+        if (storageBroken) { storageBroken = false; renderSaveBar(); }
+        return true;
+    } catch (e) {
+        if (!storageBroken) {
+            storageBroken = true; renderSaveBar();
+            showNotice("Your browser's storage for MyTasky is full, so your latest changes can't be saved.\n\n" +
+                'Download a backup now (button in the red bar), then free up space — for example empty the archive or clear the scratchpad.',
+                { title: 'Changes are not being saved', icon: '⚠️' });
+        }
+        return false;
+    }
+}
+
+// Two windows of MyTasky: each save carries a revision number. If another window saved
+// something this one hasn't seen yet, this window refreshes instead of overwriting it.
+function storedRev() { try { return (JSON.parse(localStorage.getItem(KEY)) || {}).rev || 0; } catch (e) { return 0; } }
+function save() {
+    if (storedRev() > (state.rev || 0)) { adoptSaved(true); return false; }
+    state.rev = (state.rev || 0) + 1;
+    const ok = storageWrite(KEY, JSON.stringify(state));
+    if (!ok) state.rev--;
+    return ok;
+}
+// load what the other window saved and redraw (lostChange: this window's last change was dropped)
+function adoptSaved(lostChange) {
+    state = load(); render();
+    if (lostChange) showNotice('MyTasky is open in another window and changed things there, so this window has been refreshed with the latest data. Your last change here was not applied — please do it again.',
+        { title: 'Updated from another window', icon: '🔄' });
+    else toast('Updated from another window', false);
+}
+window.addEventListener('storage', e => { if (e.key === KEY && e.newValue) adoptSaved(false); });
 
 // save + redraw everything; call after any change to state
 function commit() { ensureLists(state); ensureColors(); save(); render(); }
@@ -70,13 +107,20 @@ function extrasTags(t) {
 function editInline(el, maxLen, apply) {
     el.contentEditable = true; el.focus();
     document.getSelection().selectAllChildren(el);
+    let done = false;
     const finish = keep => {
+        if (done) return; done = true;
+        el.onblur = el.onkeydown = null;
         el.contentEditable = false;
         const v = el.textContent.trim();
         if (keep && v) apply(v.slice(0, maxLen));
         commit();
     };
-    el.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); el.blur(); } if (ev.key === 'Escape') { el.onblur = null; finish(false); } };
+    // Enter/Esc finish at once: the blur event alone isn't reliable (it doesn't fire while the window is in the background)
+    el.onkeydown = ev => {
+        if (ev.key === 'Enter') { ev.preventDefault(); finish(true); el.blur(); }
+        if (ev.key === 'Escape') { ev.preventDefault(); finish(false); el.blur(); }
+    };
     el.onblur = () => finish(true);
 }
 
@@ -84,6 +128,7 @@ function editInline(el, maxLen, apply) {
 function setView(v) {
     document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('on', b.dataset.view === v));
     document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.dataset.view === v));
+    placeSliders();   // tab bars that were hidden in the other views
 }
 $('views').addEventListener('click', e => { const b = e.target.closest('.view-btn'); if (b) setView(b.dataset.view); });
 

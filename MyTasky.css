@@ -19,7 +19,7 @@
 
     /* priority colors for charts: an ordered scale, so they step in lightness too
        (light yellow → brand orange → deep red), checked for color-blind separation */
-    --prio-3:#a31a33; --prio-2:#ff7a1a; --prio-1:#fbd36b; --prio-0:#cbb8a8;
+    --prio-3:#a31a33; --prio-2:#ff7a1a; --prio-1:#fbd36b; --prio-0:#4a8fd6;   /* No Priority: a calm blue — a gray slice looked like an empty chart */
 
     /* countdown dial: each extra hour-turn is a lighter orange on top of the previous one */
     --lap-1:#ff7a1a; --lap-2:#ff9447; --lap-3:#ffad6e; --lap-4:#ffc593; --lap-5:#ffdcb8;
@@ -35,7 +35,7 @@
     --text:#fbe9dc;
     --muted:#b89a85;
     --line:#43301f;
-    --prio-3:#d9384d; --prio-0:#6e5b4d;   /* chart colors re-stepped for the dark surface */
+    --prio-3:#d9384d; --prio-0:#5aa6ec;   /* chart colors re-stepped for the dark surface */
     --hm-0:#3a2b21; --hm-1:#6b3a17; --hm-2:#a8531a; --hm-3:#ff7a1a; --hm-4:#ffb27a;   /* dark: more done = brighter */
   }
   *{box-sizing:border-box}
@@ -51,12 +51,14 @@
 
   header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
   .brand{display:flex;align-items:center;gap:12px}
+  /* the orange logo (img/logo.svg) — no tile behind it, so both of its oranges stay visible */
   .logo{
-    width:46px;height:46px;border-radius:14px;
-    background:linear-gradient(135deg,#ffa149,var(--orange));
-    display:grid;place-items:center;color:#fff;font-size:24px;
-    box-shadow:0 6px 18px rgba(255,122,26,.35);
+    width:52px;height:52px;flex:none;display:block;
+    filter:drop-shadow(0 5px 10px rgba(255,122,26,.3));
+    transition:transform .3s cubic-bezier(.3,1.6,.5,1);
   }
+  .logo:hover{transform:rotate(-8deg) scale(1.06)}
+  @media (prefers-reduced-motion:reduce){.logo{transition:none}}
   h1{margin:0;font-size:26px;letter-spacing:-.5px}
   .date{color:var(--muted);font-size:14px;margin-top:2px}
   .icon-btn{
@@ -101,7 +103,36 @@
     font:inherit;font-size:13px;padding:6px 10px;border-radius:10px;outline:none;
   }
   #newCat{border-left:5px solid var(--c, var(--line))}
-  .add-opts input[type=date]::-webkit-calendar-picker-indicator{opacity:.6;cursor:pointer}
+  /* dropdowns the browser lets us style (Chrome/Edge 135+): category options show their color dot,
+     and both dropdowns open as a soft card. Older browsers keep their usual dropdown. */
+  @supports (appearance:base-select){
+    .add-opts select,.add-opts select::picker(select){appearance:base-select}
+    .add-opts select{display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-height:32px}
+    .add-opts select::picker-icon{content:'';width:8px;height:8px;margin-left:4px;
+      border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-2px) rotate(45deg);transition:transform .2s}
+    .add-opts select:open::picker-icon{transform:translateY(2px) rotate(-135deg)}
+    .add-opts select::picker(select){
+      border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);
+      padding:4px;margin-top:4px;box-shadow:0 12px 30px rgba(120,60,10,.18);
+    }
+    .add-opts option{display:flex;align-items:center;gap:8px;padding:7px 12px 7px 10px;border-radius:8px;font-size:13px;cursor:pointer}
+    .add-opts option::checkmark{display:none}
+    .add-opts option:hover,.add-opts option:focus-visible{background:var(--orange-softer);outline:none}
+    .add-opts option:checked{font-weight:700;color:var(--orange-dark)}
+    .add-opts select hr{border:none;border-top:1px dashed var(--line);margin:4px 6px}
+    .add-opts option .dot,.add-opts selectedcontent .dot{width:10px;height:10px;margin:0;flex:none;vertical-align:0}
+    .add-opts selectedcontent{display:inline-flex;align-items:center;gap:6px}
+    .add-opts .emo{display:none}       /* the dots replace the emoji */
+    #newCat{border-left:1px solid var(--line)}     /* the dot shows the color now, the side strip isn't needed */
+  }
+  /* the little calendar button inside date fields: our own icon in the theme's orange
+     (it replaces the browser's picture; the whole square stays clickable) */
+  input[type=date]::-webkit-calendar-picker-indicator{
+    cursor:pointer;opacity:.85;width:15px;height:15px;padding:2px;border-radius:5px;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff7a1a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='3'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E") center/15px no-repeat;
+    transition:opacity .15s,background-color .15s;
+  }
+  input[type=date]::-webkit-calendar-picker-indicator:hover{opacity:1;background-color:var(--orange-softer)}
 
   /* toolbar */
   .toolbar{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
@@ -171,6 +202,9 @@
 
   .empty{text-align:center;color:var(--muted);padding:50px 10px}
   .empty div{font-size:46px;margin-bottom:8px}
+  /* our own drawn icons (img/*.svg) sized like the emoji next to them */
+  .ico{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em}
+  .empty-ico{width:56px;height:56px;display:inline-block;opacity:.9}
   /* footer pinned to the bottom of the window, same width as the content */
   .footer{
     position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:5;
@@ -379,6 +413,76 @@
   /* delete effect: card breaks in two (effects.js) */
   .fx-layer{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
   .fx-piece{pointer-events:none;will-change:transform,opacity}
+  /* celebration: confetti bits + the progress card glows for a moment */
+  .confetti{position:fixed;left:0;top:0;pointer-events:none;will-change:transform,opacity;border-radius:2px}
+  .confetti.round{border-radius:50%}
+  .progress-card.party{animation:party .9s ease}
+  @keyframes party{
+    30%{transform:scale(1.025);box-shadow:0 14px 40px rgba(255,122,26,.55),0 0 0 6px rgba(255,190,90,.35)}
+    100%{transform:none}
+  }
+  @media (prefers-reduced-motion:reduce){.progress-card.party{animation:none}}
+
+  /* sliding tab highlight (effects.js → slidingTabs) */
+  .has-slider{position:relative}
+  .tab-slider{
+    position:absolute;left:0;top:0;z-index:0;border-radius:9px;pointer-events:none;
+    transition:transform .34s cubic-bezier(.35,1.12,.5,1),width .34s cubic-bezier(.35,1.12,.5,1),height .34s ease,opacity .2s;
+  }
+  .tab-slider i{position:absolute;inset:0;border-radius:inherit;opacity:0;transition:opacity .3s}
+  .tab-slider .l-plain{background:var(--card);box-shadow:0 2px 6px rgba(0,0,0,.06)}
+  .tab-slider .l-1{background:linear-gradient(90deg,#ffe48a,#ffc93c)}
+  .tab-slider .l-2{background:linear-gradient(90deg,#ffb04a,#ff7a1a)}
+  .tab-slider .l-3{background:linear-gradient(90deg,#ff7a45,#e63946)}
+  .tab-slider[data-look="plain"] .l-plain,.tab-slider[data-look="1"] .l-1,
+  .tab-slider[data-look="2"] .l-2,.tab-slider[data-look="3"] .l-3{opacity:1}
+  .has-slider > .tab{position:relative;z-index:1;transition:color .25s}
+  .tabs.has-slider > .tab.on{background:transparent;box-shadow:none}
+  /* Tasks / Routines / Stats / Archive: an orange outline glides on top of the buttons */
+  .tab-slider.over{z-index:2;border-radius:12px;border:1.5px solid var(--orange);background:rgba(255,122,26,.08)}
+  .tab-slider.over i{display:none}
+  .views.has-slider .view-btn.on{border-color:var(--line);background:var(--card)}
+  .view-btn{transition:border-color .15s,background .15s,color .25s}
+
+  /* select mode (several tasks at once) */
+  #search{min-width:90px}   /* leaves room for the Select button on the same row */
+  .select-btn{
+    border:1px solid var(--line);background:var(--card);color:var(--muted);font:inherit;font-size:13.5px;font-weight:600;
+    padding:8px 12px;border-radius:12px;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,border-color .15s;
+  }
+  .select-btn:hover{border-color:var(--orange-soft);color:var(--orange-dark)}
+  .select-btn.on{background:var(--orange);border-color:var(--orange);color:#fff}
+  li.task.picking{cursor:pointer;animation:none;user-select:none}
+  li.task.picking:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+  li.task.picking .check{border-radius:7px;background:transparent;transition:background .12s}
+  li.task.picked{border-color:var(--orange);background:var(--orange-softer)}
+  li.task.picked .check{background:var(--orange)}
+  .bulk-bar{
+    position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;
+    width:min(620px,calc(100% - 24px));padding:8px 10px;border-radius:16px;
+    display:flex;align-items:center;gap:10px;
+    background:var(--card);border:1.5px solid var(--orange-soft);box-shadow:0 10px 30px rgba(180,90,20,.18);
+    animation:bulkIn .2s ease;
+  }
+  @keyframes bulkIn{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
+  .bulk-x{border:none;background:var(--orange-softer);color:var(--orange-dark);width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:13px;flex:none}
+  .bulk-x:hover{background:var(--orange-soft)}
+  .bulk-info{display:flex;flex-direction:column;line-height:1.25;min-width:0;flex:1}
+  .bulk-info b{font-size:13.5px;white-space:nowrap}
+  .bulk-info .link{font-size:12px;align-self:flex-start}
+  .bulk-acts{display:flex;gap:4px}
+  .bulk-act{
+    border:none;background:transparent;color:var(--orange-dark);font:inherit;font-size:11px;font-weight:700;
+    display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 7px;border-radius:10px;cursor:pointer;min-width:44px;
+  }
+  .bulk-act span{font-size:16px;line-height:1.2}
+  .bulk-act i{font-style:normal}
+  .bulk-act:hover:not(:disabled){background:var(--orange-softer)}
+  .bulk-act.danger{color:#d63c1c}
+  body.dark .bulk-act.danger{color:#ff9b85}
+  .bulk-act:disabled{opacity:.35;cursor:default}
+  body.selecting .toast{bottom:84px}
+  @media (max-width:560px){ .bulk-act i{display:none} .bulk-act{min-width:34px;padding:6px} .bulk-bar{gap:6px} }
 
   /* dialogs (calendar + categories) share the same look */
   .cal-dialog,.cat-dialog,.paint-dialog,.file-dialog,.ask-dialog,.timer-dialog{
@@ -430,9 +534,9 @@
   .t-inputs span{color:var(--muted);margin-top:-4px}
   .t-in{
     width:40px;padding:2px 0;border:none;border-radius:10px;background:transparent;color:var(--text);
-    font:inherit;font-size:24px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;-moz-appearance:textfield;
+    font:inherit;font-size:24px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield;
   }
-  .t-in::-webkit-outer-spin-button,.t-in::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .t-in::-webkit-outer-spin-button,.t-in::-webkit-inner-spin-button{-webkit-appearance:none;appearance:none;margin:0}
   .t-in:hover{background:var(--orange-softer)}
   .t-in:focus{outline:none;background:var(--orange-softer);box-shadow:inset 0 0 0 2px var(--orange)}
   .t-presets{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:14px}
@@ -440,6 +544,38 @@
   .preset:hover:not(:disabled){border-color:var(--orange)}
   .preset.on{background:var(--orange);border-color:var(--orange);color:#fff}
   .preset:disabled{opacity:.4;cursor:default}
+  .t-presets .t-presets{margin:0}
+  /* alarms (times left): a toggle next to the presets, a panel to type them, red notches on the dial */
+  .alarm-toggle{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);font-size:12.5px;cursor:pointer;user-select:none}
+  .alarm-toggle:has(input:checked){border-color:#e63946;color:#c1121f;background:color-mix(in srgb,#e63946 8%,transparent)}
+  body.dark .alarm-toggle:has(input:checked){color:#ff8a7a}
+  .alarm-toggle input{accent-color:#e63946;margin:0}
+  .alarm-panel{margin:-4px 0 14px;padding:8px;border-radius:12px;background:var(--orange-softer)}
+  .alarm-row{display:flex;gap:6px}
+  .alarm-time{flex:1;min-width:0;display:flex;align-items:center;gap:2px;padding:3px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+  .alarm-time:focus-within{border-color:var(--orange)}
+  .alarm-time.invalid{border-color:#e63946;animation:nudge .25s}
+  .alarm-time span{color:var(--muted);font-weight:700}
+  .alarm-time small{margin-left:6px;font-size:12.5px;color:var(--muted)}
+  .a-in{
+    width:34px;padding:3px 0;border:none;border-radius:6px;background:transparent;color:var(--text);
+    font:inherit;font-size:16px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;
+    -moz-appearance:textfield;appearance:textfield;
+  }
+  .a-in::-webkit-outer-spin-button,.a-in::-webkit-inner-spin-button{-webkit-appearance:none;appearance:none;margin:0}
+  .a-in:focus{outline:none;background:var(--orange-softer)}
+  .alarm-error{margin:6px 2px 0;font-size:12px;color:#c1121f}
+  body.dark .alarm-error{color:#ff8a7a}
+  @keyframes nudge{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+  #cdAlarmAdd{border:none;border-radius:10px;padding:0 14px;background:var(--orange);color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+  .notch{cursor:pointer}
+  .notch-mark{stroke:#e63946;stroke-width:3.5;stroke-linecap:round;filter:drop-shadow(0 0 2px rgba(230,57,70,.5));transition:stroke-width .12s}
+  .notch-hit{stroke:transparent;stroke-width:14}                    /* a bigger, invisible area to click */
+  .notch:hover .notch-mark{stroke-width:5.5}
+  /* more alarms on the same spot: red dots stacked outward from the notch */
+  .notch-dot .notch-mark{fill:#e63946;stroke:var(--card);stroke-width:1.2;transition:r .12s}
+  .notch-dot .notch-hit{fill:transparent;stroke:none}
+  .notch-dot:hover .notch-mark{r:5;stroke-width:1.2}
   /* header button: pulsing dot while something runs, a shake when the timer ends */
   #timerBtn{position:relative}
   #timerBtn.live::after{content:"";position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--orange);animation:livedot 1.2s ease-in-out infinite}
@@ -551,6 +687,16 @@
   .tip-title{flex:1}
   .tip-item.done .tip-title{text-decoration:line-through;opacity:.6}
   .tip-item .tag{font-size:10.5px}
+
+  /* top bar: backup reminder (orange) / not-saving warning (red) */
+  .save-bar{
+    position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 12px;
+    padding:9px 16px;font-size:13.5px;background:var(--orange-soft);color:var(--text);box-shadow:0 2px 10px rgba(180,90,20,.12);
+  }
+  .save-bar.danger{background:#e63946;color:#fff}
+  .save-bar button{border:none;border-radius:9px;padding:5px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;background:var(--orange);color:#fff}
+  .save-bar.danger button{background:#fff;color:#c1121f}
+  .save-bar .later{background:transparent;color:var(--orange-dark);font-weight:600}
 
   /* category dialog */
   .cat-dialog{width:min(380px,92vw)}

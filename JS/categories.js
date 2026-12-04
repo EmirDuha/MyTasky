@@ -27,8 +27,10 @@ function renderCategorySelect() {
     ensureColors();
     const cats = Object.keys(state.catColors);
     const sel = $('newCat'), cur = sel.value || DEFAULT_CAT;
-    sel.innerHTML = cats.map(c => `<option>${esc(c)}</option>`).join('') +
-        '<option value="__new">+ New Category</option><option value="__manage">⚙ Manage Categories</option>';
+    // each option carries its color dot; browsers that can style dropdowns show it, others just show the name
+    sel.innerHTML = '<button type="button"><selectedcontent></selectedcontent></button>' +
+        cats.map(c => `<option value="${esc(c)}">${dot(c)}<span>${esc(c)}</span></option>`).join('') +
+        '<hr><option value="__new">+ New Category</option><option value="__manage">⚙ Manage Categories</option>';
     sel.value = cats.includes(cur) ? cur : DEFAULT_CAT;
     paintSelect();
 }

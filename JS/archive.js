@@ -23,7 +23,7 @@ function renderArchive() {
     const items = all.filter(t => matchesQuery(t, q));
     const list = $('archiveList');
     if (!items.length) {
-        list.innerHTML = `<div class="empty"><div>🗄</div>${q ? 'Nothing in the archive matches your search.' : 'Archive is empty. Completed tasks you send here will show up.'}</div>`;
+        list.innerHTML = `<div class="empty"><div><img class="empty-ico" src="img/archive.svg" alt=""></div>${q ? 'Nothing in the archive matches your search.' : 'Archive is empty. Completed tasks you send here will show up.'}</div>`;
         return;
     }
 
@@ -62,6 +62,7 @@ $('archiveList').addEventListener('click', async e => {
     const btn = e.target.closest('[data-a]'); if (!btn) return;
     const t = state.archive.find(x => x.id === btn.closest('[data-id]').dataset.id); if (!t) return;
     if (btn.dataset.a === 'restore') {
+        sfx('restore');
         state.archive = state.archive.filter(x => x !== t);
         delete t.archivedAt;
         t.done = false; // comes back as an active task
@@ -71,6 +72,7 @@ $('archiveList').addEventListener('click', async e => {
     }
     if (btn.dataset.a === 'purge') {
         if (!await askConfirm(`"${t.title}" will be gone for good, with its files.`, { title: 'Delete forever?', ok: 'Delete', danger: true, from: btn })) return;
+        sfx('crack');
         breakCard(btn.closest('li.task')).then(() => { state.archive = state.archive.filter(x => x !== t); commit(); deleteFilesOf([t]); });
     }
 });
@@ -78,6 +80,7 @@ $('archiveList').addEventListener('click', async e => {
 $('emptyArchive').addEventListener('click', async () => {
     if (!await askConfirm(`All ${state.archive.length} archived tasks will be deleted for good. This can't be undone.`,
         { title: 'Empty the archive?', ok: 'Delete all', danger: true, from: $('emptyArchive') })) return;
+    sfx('crack');
     breakAll(document.querySelectorAll('#archiveList li.task')).then(() => { const gone = state.archive; state.archive = []; commit(); deleteFilesOf(gone); });
 });
 

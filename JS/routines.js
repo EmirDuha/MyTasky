@@ -58,7 +58,7 @@ function renderRoutines() {
     $('weekNext').disabled = weekOffset >= 0;
 
     if (!state.routines.length) {
-        $('routineGrid').innerHTML = `<div class="empty"><div>🔁</div>No routines yet. Add something you want to do every day!</div>`;
+        $('routineGrid').innerHTML = `<div class="empty"><div><img class="empty-ico" src="img/routine.svg" alt=""></div>No routines yet. Add something you want to do every day!</div>`;
         return;
     }
 
@@ -104,6 +104,7 @@ $('routineGrid').addEventListener('click', async e => {
     if (dot && !dot.disabled) {
         const k = dot.dataset.day;
         if (r.done[k]) delete r.done[k]; else r.done[k] = true;
+        sfx(r.done[k] ? 'ding' : 'undo');
         commit();
     }
     if (e.target.closest('[data-a=rdel]')) {

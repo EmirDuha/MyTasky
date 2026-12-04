@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- MyTasky tasks icon: a box with a tick leaping out of it -->
+  <g fill="none" stroke="#ff7a1a" stroke-width="64" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M288 96 H128 Q96 96 96 128 V384 Q96 416 128 416 H384 Q416 416 416 384 V320"/>
+    <path d="M224 240 L272 288 L464 96"/>
+  </g>
+</svg>

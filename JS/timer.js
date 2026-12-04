@@ -4,10 +4,13 @@
 // (or the ring) clockwise to add time — keep turning past the top for more hours (up to 5).
 // Each extra hour is drawn on top of the full ring in a lighter orange. While the time runs,
 // the knob winds back toward the top with what is left.
+// Alarms: extra short alerts at chosen times LEFT (e.g. 0:20 = "20 minutes to go"), shown as
+// red notches on the dial — the knob reaching a notch is when it rings. Alarms that land on the
+// same spot (long timers) show as red dots stacked on that notch.
 // Time is kept as start / end moments, not by counting ticks, so it stays exact while the
 // pop-up is closed, the tab is in the background, or the page is reloaded.
 // Saved separately from tasks under its own key.
-// Uses core.js ($), effects.js (popOpen, popClose, reduceMotion) and modal.js (showNotice).
+// Uses core.js ($), effects.js (popOpen, popClose, reduceMotion), modal.js (showNotice) and sounds.js (sfx).
 
 const TIMER_KEY = 'MyTasky.timer';
 const PRESETS = [10, 30, 60];          // minutes (any other time can be typed into the clock)
@@ -23,9 +26,20 @@ function loadTimer() {
         sw: { running: false, startedAt: 0, base: 0, laps: [] },        // laps: total times, newest first
         cd: { running: false, endAt: 0, duration: 5 * 60000, left: 5 * 60000 }
     };
-    try { return Object.assign(fresh, JSON.parse(localStorage.getItem(TIMER_KEY)) || {}); } catch (e) { return fresh; }
+    let t = fresh;
+    try { t = Object.assign(fresh, JSON.parse(localStorage.getItem(TIMER_KEY)) || {}); } catch (e) { }
+    return withAlarmFields(t);
 }
-function saveTimer() { try { localStorage.setItem(TIMER_KEY, JSON.stringify(tm)); } catch (e) { } }
+// timer data saved before alarms existed (or arriving from another window) gets the missing fields
+function withAlarmFields(t) {
+    t.cd.alarms = Array.isArray(t.cd.alarms) ? t.cd.alarms : [];   // times left (ms) that ring a short alert
+    t.cd.fired = Array.isArray(t.cd.fired) ? t.cd.fired : [];      // the ones that already rang in this run
+    t.cd.alarmsOn = !!t.cd.alarmsOn;
+    return t;
+}
+function saveTimer() { storageWrite(TIMER_KEY, JSON.stringify(tm)); }
+// started / paused in another window: follow it here
+window.addEventListener('storage', e => { if (e.key === TIMER_KEY && e.newValue) { tm = loadTimer(); renderTimer(); } });
 
 // ----- time math -----
 const swElapsed = () => tm.sw.base + (tm.sw.running ? Date.now() - tm.sw.startedAt : 0);
@@ -45,10 +59,10 @@ const plain = html => html.replace(/<[^>]+>/g, '');
 function swToggle() {
     const now = Date.now();
     if (tm.sw.running) { tm.sw.base += now - tm.sw.startedAt; tm.sw.running = false; }
-    else { tm.sw.startedAt = now; tm.sw.running = true; }
+    else { tm.sw.startedAt = now; tm.sw.running = true; sfx('start'); }
     changed();
 }
-function swLap() { if (tm.sw.running) { tm.sw.laps.unshift(swElapsed()); changed(); } }
+function swLap() { if (tm.sw.running) { tm.sw.laps.unshift(swElapsed()); sfx('tick'); changed(); } }
 function swReset() { tm.sw = { running: false, startedAt: 0, base: 0, laps: [] }; changed(); }
 
 // ----- countdown -----
@@ -57,16 +71,74 @@ function cdToggle() {
     else {
         if (tm.cd.left <= 0) tm.cd.left = tm.cd.duration;
         if (tm.cd.left <= 0) return;                      // nothing set
+        if (tm.cd.left === tm.cd.duration) tm.cd.fired = [];         // a fresh run: every alarm may ring again
         tm.cd.endAt = Date.now() + tm.cd.left; tm.cd.running = true;
-        unlockSound();
+        markPassedAlarms();
+        sfx('start');
     }
     changed();
 }
-function cdReset() { tm.cd.running = false; tm.cd.left = tm.cd.duration; changed(); }
+function cdReset() { tm.cd.running = false; tm.cd.left = tm.cd.duration; tm.cd.fired = []; changed(); }
 function cdSet(ms) {
     if (tm.cd.running) return;
     tm.cd.duration = tm.cd.left = Math.max(0, Math.min(ms, DIAL_MAX * 60000));
+    tm.cd.fired = [];
     changed();
+}
+
+// ----- alarms (times left) -----
+// "30 min" / "1 h 10 min" — easier to read than a clock for an alarm label
+function fmtLeft(ms) {
+    const m = Math.round(ms / 60000), h = Math.floor(m / 60);
+    return h ? `${h} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`;
+}
+function addAlarms(list) {
+    tm.cd.alarms = [...new Set([...tm.cd.alarms, ...list])].sort((a, b) => b - a);   // in the order they ring
+    if (tm.cd.running) markPassedAlarms();
+    changed();
+}
+function removeAlarm(ms) { tm.cd.alarms = tm.cd.alarms.filter(a => a !== ms); tm.cd.fired = tm.cd.fired.filter(a => a !== ms); changed(); }
+// alarms at or above the time left can't ring any more in this run: count them as done (silently)
+function markPassedAlarms() { const left = cdLeft(); tm.cd.alarms.forEach(a => { if (a >= left && !tm.cd.fired.includes(a)) tm.cd.fired.push(a); }); }
+function checkAlarms() {
+    withAlarmFields(tm);
+    if (!tm.cd.running || !tm.cd.alarmsOn) return;
+    const left = cdLeft();
+    const due = tm.cd.alarms.filter(a => left <= a && !tm.cd.fired.includes(a));
+    if (!due.length) return;
+    tm.cd.fired.push(...due);
+    sfx('chime', { always: true });            // like the main alarm, rings even when sound effects are off
+    toast(`⏰ ${fmtLeft(Math.min(...due))} left`, false);
+    $('timerBtn').classList.add('ring'); setTimeout(() => $('timerBtn').classList.remove('ring'), 2000);
+    changed();
+}
+function renderAlarms() {
+    $('cdAlarmsOn').checked = tm.cd.alarmsOn;
+    $('cdAlarmPanel').hidden = !tm.cd.alarmsOn;
+    if (!tm.cd.alarmsOn) { $('cdNotches').innerHTML = ''; return; }
+    // alarms still to ring, grouped by where they land on the dial (a long timer can put
+    // e.g. "1 h 20 left" and "20 min left" on the same spot). Per spot: the first to ring is
+    // the notch; every other one is a red dot stacked outward. Ones that rang disappear.
+    const spots = new Map();
+    tm.cd.alarms.filter(a => a < tm.cd.duration && !tm.cd.fired.includes(a)).forEach(a => {
+        const spot = Math.round(dialFraction(a) * 60) % 60;
+        spots.set(spot, [...(spots.get(spot) || []), a]);
+    });
+    $('cdNotches').innerHTML = [...spots.values()].map(group => {
+        group.sort((a, b) => b - a);                                    // in the order they ring
+        const ang = dialFraction(group[0]) * 2 * Math.PI;
+        const x = r => (100 + r * Math.sin(ang)).toFixed(2), y = r => (100 - r * Math.cos(ang)).toFixed(2);
+        const tip = a => `<title>⏰ ${fmtLeft(a)} left — click to remove</title>`;
+        return `<g class="notch" data-ms="${group[0]}">${tip(group[0])}
+            <line class="notch-hit" x1="${x(76)}" y1="${y(76)}" x2="${x(100)}" y2="${y(100)}"></line>
+            <line class="notch-mark" x1="${x(78)}" y1="${y(78)}" x2="${x(98)}" y2="${y(98)}"></line></g>` +
+            group.slice(1).map((a, k) => {
+                const r = 107 + k * 9;
+                return `<g class="notch notch-dot" data-ms="${a}">${tip(a)}
+                  <circle class="notch-hit" cx="${x(r)}" cy="${y(r)}" r="6"></circle>
+                  <circle class="notch-mark" cx="${x(r)}" cy="${y(r)}" r="3.7"></circle></g>`;
+            }).join('');
+    }).join('');
 }
 function cdFinish() {
     tm.cd.running = false; tm.cd.left = 0;
@@ -82,26 +154,14 @@ function fmtMinutes(ms) {
     return ms < 60000 ? `${Math.round(ms / 1000)}-second` : m >= 60 && m % 60 === 0 ? `${m / 60}-hour` : `${m}-minute`;
 }
 
-// ----- sound: three short beeps, made on the fly (no audio file needed) -----
-let audio = null;
-function unlockSound() {          // browsers only allow sound after a click, so prepare it on Start
-    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) { }
-}
-function playAlarm() {
-    if (!audio) return;
-    [0, 0.35, 0.7].forEach(t => {
-        const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime + t;
-        o.type = 'sine'; o.frequency.value = 880;
-        g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.25, at + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, at + 0.25);
-        o.connect(g).connect(audio.destination); o.start(at); o.stop(at + 0.26);
-    });
-}
+// ----- sound: the alarm rings even when sound effects are switched off (sounds.js) -----
+function playAlarm() { sfx('alarm', { always: true }); }
 
 // ----- drawing -----
 function changed() { saveTimer(); renderTimer(); }
 
 function renderTimer() {
+    withAlarmFields(tm);
     // tabs
     document.querySelectorAll('.tmode').forEach(b => b.classList.toggle('on', b.dataset.mode === tm.mode));
     document.querySelectorAll('.tpane').forEach(p => p.classList.toggle('on', p.dataset.mode === tm.mode));
@@ -132,6 +192,7 @@ function renderTimer() {
     $('cdStart').textContent = tm.cd.running ? 'Pause' : idle ? 'Start' : left > 0 ? 'Resume' : 'Restart';
     $('cdStart').disabled = !tm.cd.duration;
     $('cdReset').disabled = idle;
+    renderAlarms();
     document.querySelectorAll('.preset').forEach(b => {
         b.disabled = tm.cd.running;
         b.classList.toggle('on', +b.dataset.min * 60000 === tm.cd.duration);
@@ -192,11 +253,14 @@ function dialTurn(min, first) {
     if (d.hours < 0) { d.hours = 0; min = 0; }        // can't wind below zero
     if (d.hours * 60 + min > DIAL_MAX) { d.hours = DIAL_MAX / 60; min = 0; }
     d.prev = min;
-    cdSet((d.hours * 60 + min) * 60000);
+    const ms = (d.hours * 60 + min) * 60000;
+    if (ms !== tm.cd.duration) sfx('dial');            // a tiny tick for each minute, like a kitchen timer
+    cdSet(ms);
 }
 $('cdDial').addEventListener('pointerdown', e => {
     if (tm.cd.running) return;                         // locked while counting down
     const p = dialPoint(e);
+    if (e.target.closest('.notch')) return;                                      // clicking a notch removes it instead
     if (e.target !== $('cdKnob') && (p.dist < 0.8 || p.dist > 1.25)) return;   // only the ring band, not the center
     e.preventDefault();
     try { $('cdDial').setPointerCapture(e.pointerId); } catch (err) { }   // keep getting moves outside the ring
@@ -217,18 +281,20 @@ $('cdKnob').addEventListener('keydown', e => {
     // from 9:30, up goes to 10:00 and down to 9:00 (snaps to whole minutes)
     const shown = dialShown() / 60000, from = step > 0 ? Math.floor(shown) : Math.ceil(shown);
     const mins = Math.max(0, Math.min(DIAL_MAX, from + step));
+    if (mins * 60000 !== tm.cd.duration) sfx('dial');
     cdSet(mins * 60000);
 });
 
 // a light loop: smooth while the pop-up is open, and keeps the title / finish check going when closed
 let lastPaint = 0;
 function tick(now) {
+    checkAlarms();
     if (tm.cd.running && Date.now() >= tm.cd.endAt) cdFinish();
     const open = $('timerDialog').open, busy = tm.cd.running || tm.sw.running;
     if (busy && (open || now - lastPaint > 500)) { lastPaint = now; renderTimer(); }
     requestAnimationFrame(tick);
 }
-setInterval(() => { if (tm.cd.running && Date.now() >= tm.cd.endAt) cdFinish(); else if (tm.cd.running || tm.sw.running) renderTimer(); }, 1000);  // background tabs
+setInterval(() => { checkAlarms(); if (tm.cd.running && Date.now() >= tm.cd.endAt) cdFinish(); else if (tm.cd.running || tm.sw.running) renderTimer(); }, 1000);  // background tabs
 
 // ----- controls -----
 $('timerTabs').addEventListener('click', e => { const b = e.target.closest('.tmode'); if (b) { tm.mode = b.dataset.mode; changed(); } });
@@ -244,6 +310,70 @@ $('cdInputs').addEventListener('change', () => {
 });
 $('cdInputs').addEventListener('keydown', e => { if (e.key === 'Enter') { e.target.blur(); cdToggle(); } });
 $('cdInputs').addEventListener('focusin', e => e.target.select());
+
+// alarm panel: tick the box to open it, set hh : mm + Enter; click a red notch on the dial to remove one
+$('cdAlarmsOn').addEventListener('change', e => {
+    tm.cd.alarmsOn = e.target.checked; changed();
+    if (tm.cd.alarmsOn) $('cdAlarmH').focus();
+});
+// the alarm fields read "hh : mm" time left; it has to fit inside the timer, or it can't ring
+function alarmFieldsMs() { return ((parseInt($('cdAlarmH').value, 10) || 0) * 60 + (parseInt($('cdAlarmM').value, 10) || 0)) * 60000; }
+function alarmProblem(ms) {
+    const limit = tm.cd.running ? cdLeft() : tm.cd.duration;
+    if (ms <= 0) return 'Set a time first';
+    if (ms >= limit) return `That's not inside the timer (${fmtLeft(limit)}${tm.cd.running ? ' left' : ''}) — pick less`;
+    if (tm.cd.alarms.includes(ms)) return 'That alarm is already set';
+    return '';
+}
+function submitAlarmInput() {
+    const ms = alarmFieldsMs(), problem = alarmProblem(ms), box = $('cdAlarmTime');
+    $('cdAlarmError').textContent = problem;
+    $('cdAlarmError').hidden = !problem;
+    box.classList.remove('invalid'); void box.offsetWidth;            // restart the little shake
+    box.classList.toggle('invalid', !!problem);
+    if (problem) return;
+    addAlarms([ms]);
+    ['cdAlarmH', 'cdAlarmM'].forEach(id => { $(id).value = '00'; $(id).dataset.last = '00'; });
+    $('cdAlarmH').focus();
+}
+$('cdAlarmAdd').addEventListener('click', submitAlarmInput);
+// the hh : mm fields work like a digital clock, wherever the cursor is:
+//   hours: one digit (0–5), then it moves on to the minutes
+//   minutes: digits slide in from the right — 4 → 04, then 5 → 45
+//   ↑ / ↓ change by one, Backspace removes the last digit, Enter adds the alarm
+const alarmFields = $('cdAlarmTime');
+function clearAlarmWarning() { alarmFields.classList.remove('invalid'); $('cdAlarmError').hidden = true; }
+function alarmDigit(field, d) {
+    if (field.id === 'cdAlarmH') { field.value = pad2(Math.min(5, d)); $('cdAlarmM').focus(); }
+    else {
+        const next = (field.dataset.fresh ? 0 : +field.value % 10) * 10 + d;
+        field.value = pad2(next > 59 ? d : next);
+        delete field.dataset.fresh;
+    }
+    clearAlarmWarning();
+}
+alarmFields.addEventListener('focusin', e => { if (e.target.matches('.a-in')) { e.target.dataset.fresh = '1'; e.target.select(); } });
+alarmFields.addEventListener('keydown', e => {
+    const f = e.target; if (!f.matches('.a-in')) return;
+    const max = f.id === 'cdAlarmH' ? 5 : 59;
+    if (/^\d$/.test(e.key)) { e.preventDefault(); alarmDigit(f, +e.key); }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        f.value = pad2(Math.max(0, Math.min(max, (+f.value || 0) + (e.key === 'ArrowUp' ? 1 : -1))));
+        delete f.dataset.fresh; clearAlarmWarning();
+    }
+    else if (e.key === 'Backspace') { e.preventDefault(); f.value = pad2(Math.floor((+f.value || 0) / 10)); delete f.dataset.fresh; clearAlarmWarning(); }
+    else if (e.key === 'Enter') { e.preventDefault(); submitAlarmInput(); }
+    else if (e.key.length === 1) e.preventDefault();                       // letters etc. do nothing
+});
+// phones' on-screen keyboards may skip the key events: take the digit typed from the text instead
+alarmFields.addEventListener('input', e => {
+    const f = e.target, d = (f.value.match(/\d(?=\D*$)/) || [])[0];
+    f.value = f.dataset.last || '00';
+    if (d !== undefined) alarmDigit(f, +d);
+});
+alarmFields.addEventListener('focusout', e => { if (e.target.matches('.a-in')) e.target.dataset.last = e.target.value; });
+alarmFields.addEventListener('keyup', e => { if (e.target.matches('.a-in')) e.target.dataset.last = e.target.value; });$('cdNotches').addEventListener('click', e => { const n = e.target.closest('.notch'); if (n) { removeAlarm(+n.dataset.ms); sfx('undo'); } });
 
 // keyboard inside the pop-up: Space start/pause, L lap, R reset
 $('timerDialog').addEventListener('keydown', e => {

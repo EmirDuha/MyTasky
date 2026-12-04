@@ -34,6 +34,8 @@
     const task = title => state.tasks.find(t => t.title === title);
     const typeInto = (sel, value) => { const el = q(sel); el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); };
     const pick = (sel, value) => { const el = q(sel); el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); };
+    // wait until something is true (slow machines / heavy PDF previews need longer than others)
+    const until = async (fn, ms = 3000) => { const end = Date.now() + ms; while (!fn() && Date.now() < end) await sleep(25); return fn(); };
     const key_ = (k, target = document) => target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
 
     function addTask(title, { prio = '0', cat = 'Casual', due = '' } = {}) {
@@ -61,6 +63,7 @@
             catColors: { Casual: 1, Project: 2, Study: 3, Erasmus: 4, Game: 5, Anime: 6 },
             tasks: [], archive: [], routines: []
         }, extra);
+        selecting = false; picked.clear();
         commit();
         view('tasks');
         click('.tab[data-f="all"]');
@@ -72,10 +75,14 @@
 
     // ---------- the tests ----------
     async function run() {
+        const realSave = save;
         save = () => {};                         // never write to your real storage
         savePaint = () => {};                    // ...including your scratchpad drawings
         let timerSaves = 0; saveTimer = () => { timerSaves++; };   // ...and your stopwatch / timer
         let alarms = 0; playAlarm = () => { alarms++; };
+        const realSfx = sfx, played = [];
+        sfx = (name, opts) => { played.push(name); };   // the tests stay silent; they only note which sound would play
+        const lastSound = () => played[played.length - 1];
         const freshTimer = () => ({ mode: 'stopwatch', sw: { running: false, startedAt: 0, base: 0, laps: [] }, cd: { running: false, endAt: 0, duration: 300000, left: 300000 } });
         tm = freshTimer(); renderTimer();
         const fileStore = new Map();             // ...and your attached files (kept in memory instead)
@@ -145,6 +152,9 @@
         eq('search by title', titles(), ['Mid2', 'Mid']);
         typeInto('#search', '');
         typeInto('#search', 'zzz');
+        typeInto('#search', ''); reset();
+        check('empty list message', q('#list .empty')?.textContent.includes('Nothing to do, so add some!'));
+        addTask('Alpha task'); addTask('Beta errand'); typeInto('#search', 'zzz');
         check('empty search message', q('#list .empty')?.textContent.includes('No tasks match your search.'));
         typeInto('#search', '');
 
@@ -190,6 +200,10 @@
         check('double-click + Enter renames', task('New name'));
         inlineEdit(card('New name').querySelector('.title'), 'Ignored', 'Escape');
         check('Escape cancels the rename', task('New name') && !task('Ignored'));
+        const ttl = card('New name').querySelector('.title');
+        ttl.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); ttl.textContent = 'No blur needed'; key_('Enter', ttl);
+        check('Enter alone renames (even when the window is in the background and no blur comes)', task('No blur needed'));
+        check('...and the title is no longer editable', card('No blur needed').querySelector('.title').contentEditable !== 'true');
 
         group = 'Subtasks';
         reset(); addTask('Parent');
@@ -252,14 +266,22 @@
         check('panel opens to show them', task('Study paper').open && qa('.file-chip').length === 2);
         check('card shows 📎 2', card('Study paper').querySelector('.meta').textContent.includes('📎 2'));
         click(qa('.file-chip')[0]);
-        await sleep(450);
+        await until(() => q('#fileView iframe'));
         check('PDF opens in the preview', q('#fileDialog').open && q('#fileView iframe')?.src.startsWith('blob:') && q('#fileName').textContent === 'paper.pdf');
-        click('#fileClose'); await sleep(350);
+        click('#fileClose');
+        await until(() => !q('#fileDialog').open && q('#fileView').innerHTML === '');
         check('preview closes and is emptied', !q('#fileDialog').open && q('#fileView').innerHTML === '');
         click(qa('.file-chip')[1]);
-        await sleep(450);
+        await until(() => q('#fileView img'));
         check('image opens in the preview', q('#fileView img')?.src.startsWith('blob:'));
-        click('#fileClose'); await sleep(350);
+        click('#fileClose'); await until(() => !q('#fileDialog').open);
+        // opening another file while the last preview is still shrinking away must not lose the new one
+        click(qa('.file-chip')[0]); await until(() => q('#fileView iframe'));
+        click('#fileClose'); click(qa('.file-chip')[1]);
+        await sleep(700);
+        check('a file opened right after closing another stays open', q('#fileDialog').open && q('#fileView img')?.src.startsWith('blob:') && q('#fileName').textContent === 'figure.png',
+            [q('#fileDialog').open, q('#fileView').innerHTML.slice(0, 40), q('#fileName').textContent]);
+        click('#fileClose'); await until(() => !q('#fileDialog').open);
         const big = { name: 'huge.pdf', type: 'application/pdf', size: 60 * 1024 * 1024 };
         alerts.length = 0;
         await addFiles(task('Study paper'), [big]);
@@ -329,6 +351,12 @@
         eq('new category gets the picked color', state.catColors.Gym, 9);
         check('dialog closes and selects it', !q('#catDialog').open && q('#newCat').value === 'Gym');
         check('select border shows its color', q('#newCat').style.getPropertyValue('--c') === 'var(--cat-9)');
+        const gymOpt = qa('#newCat option').find(o => o.value === 'Gym');
+        check('each category in the dropdown has its color dot', gymOpt?.querySelector('.dot')?.style.getPropertyValue('--c') === 'var(--cat-9)'
+            && qa('#newCat option').filter(o => !o.value.startsWith('__')).every(o => o.querySelector('.dot')));
+        eq('...but the option values stay the plain names', gymOpt?.value, 'Gym');
+        check('priority options have their color dots too', [0, 1, 2, 3].every(n => q(`#newPrio option[value="${n}"] .dot`)?.style.getPropertyValue('--c') === `var(--prio-${n})`));
+        check('...and the emoji only show where the dots can\'t', !CSS.supports('appearance', 'base-select') || getComputedStyle(q('#newPrio .emo')).display === 'none');
         pick('#newCat', '__manage');
         q('#catName').value = 'Gym'; q('#catForm').requestSubmit();
         check('duplicate name is refused', q('#catDialog').open && q('#catName').validity.customError);
@@ -690,8 +718,155 @@
         tm.cd.endAt = Date.now() + 59 * 60000; renderTimer();
         eq('...below 1 h the extra layer is gone', layers(), [null, 'var(--lap-1)']);
         click('#cdStart'); click('#cdReset');
+        group = 'Timer alarms';
+        tm = freshTimer(); tm.mode = 'timer'; renderTimer(); cdSet(45 * 60000);
+        check('alarm panel closed until the box is ticked', !shown(q('#cdAlarmPanel')) && !q('#cdAlarmsOn').checked);
+        q('#cdAlarmsOn').checked = true; q('#cdAlarmsOn').dispatchEvent(new Event('change'));
+        check('ticking "Alarms" opens the panel', shown(q('#cdAlarmPanel')) && tm.cd.alarmsOn);
+        eq('the fields start as 00 : 00', [q('#cdAlarmH').value, q('#cdAlarmM').value], ['00', '00']);
+        const setAlarm = (h, m) => {
+            q('#cdAlarmH').value = String(h); q('#cdAlarmM').value = String(m);
+            q('#cdAlarmM').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));   // Enter goes to the field you're in
+        };
+        setAlarm(0, 30); setAlarm(0, 15); setAlarm(0, 5);
+        eq('Enter adds each alarm, kept in the order they ring', tm.cd.alarms.map(x => x / 60000), [30, 15, 5]);
+        eq('...and the fields go back to 00 : 00', [q('#cdAlarmH').value, q('#cdAlarmM').value], ['00', '00']);
+        setAlarm(1, 10);
+        check('an alarm not inside the timer (1 h 10 > 45 min) is refused', !tm.cd.alarms.includes(70 * 60000));
+        check('...with a warning under the box', shown(q('#cdAlarmError')) && q('#cdAlarmError').textContent.includes('45 min') && q('#cdAlarmTime').classList.contains('invalid'));
+        q('#cdAlarmM').value = '2'; q('#cdAlarmM').dispatchEvent(new Event('input', { bubbles: true }));
+        check('changing the digits clears the warning', !shown(q('#cdAlarmError')) && !q('#cdAlarmTime').classList.contains('invalid'));
+        setAlarm(0, 45);
+        check('exactly the timer length is refused too (it would ring at the start)', !tm.cd.alarms.includes(45 * 60000) && shown(q('#cdAlarmError')));
+        setAlarm(0, 0);
+        check('00 : 00 asks for a time', q('#cdAlarmError').textContent === 'Set a time first');
+        setAlarm(0, 15);
+        check('the same alarm twice is refused', tm.cd.alarms.filter(x => x === 900000).length === 1 && q('#cdAlarmError').textContent.includes('already'));
+        const press = (el, ...keys) => keys.forEach(k => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })));
+        q('#cdAlarmH').focus(); press(q('#cdAlarmH'), '1');
+        check('typing the hour (one digit) jumps to the minutes', q('#cdAlarmH').value === '01' && document.activeElement === q('#cdAlarmM'));
+        press(q('#cdAlarmM'), '4'); eq('minutes fill from the right: 4 → 04', q('#cdAlarmM').value, '04');
+        press(q('#cdAlarmM'), '5'); eq('...then 5 → 45', q('#cdAlarmM').value, '45');
+        press(q('#cdAlarmM'), '7'); eq('...a third digit slides in: 57', q('#cdAlarmM').value, '57');
+        press(q('#cdAlarmM'), '8'); eq('...and never above 59 (78 → 08)', q('#cdAlarmM').value, '08');
+        press(q('#cdAlarmM'), 'ArrowUp', 'ArrowUp'); eq('↑ adds a minute', q('#cdAlarmM').value, '10');
+        press(q('#cdAlarmM'), 'Backspace'); eq('Backspace removes the last digit', q('#cdAlarmM').value, '01');
+        press(q('#cdAlarmM'), 'x', 'a'); eq('letters do nothing', q('#cdAlarmM').value, '01');
+        q('#cdAlarmH').focus(); press(q('#cdAlarmH'), '9'); eq('hours can\'t go over 5', q('#cdAlarmH').value, '05');
+        q('#cdAlarmM').focus(); press(q('#cdAlarmM'), '3'); eq('a freshly focused field starts over (03, not 13)', q('#cdAlarmM').value, '03');
+        q('#cdAlarmM').dataset.last = '03'; q('#cdAlarmM').value = '036'; q('#cdAlarmM').dispatchEvent(new Event('input', { bubbles: true }));
+        eq('phone keyboards (text input only) work the same way: 03 + 6 → 36', q('#cdAlarmM').value, '36');
+        q('#cdAlarmH').value = '0'; q('#cdAlarmM').value = '00';
+        check('the panel has just the time fields and Add (+ a warning line only when needed)', !q('#cdAlarmPanel .alarm-chip') && !shown(q('#cdAlarmError')));
+        eq('one red notch per alarm', qa('#cdNotches .notch').map(n => +n.dataset.ms / 60000), [30, 15, 5]);
+        check('hovering a notch says what it is', q('#cdNotches .notch title').textContent === '⏰ 30 min left — click to remove');
+        const notchAngle = ms => { const n = q(`#cdNotches .notch[data-ms="${ms}"] .notch-mark`); return Math.round((Math.atan2(+n.getAttribute('x2') - 100, 100 - +n.getAttribute('y2')) * 180 / Math.PI + 360) % 360); };
+        eq('notches sit where the knob will be at that time left (15 min = 90°, 30 min = 180°)', [notchAngle(15 * 60000), notchAngle(30 * 60000)], [90, 180]);
+        played.length = 0; alerts.length = 0;
+        click('#cdStart'); tm.cd.endAt = Date.now() + 31 * 60000; checkAlarms();
+        check('nothing rings before its time', !played.includes('chime'));
+        tm.cd.endAt = Date.now() + 30 * 60000 - 100; checkAlarms();
+        check('at 30 min left: a short chime + a note', played.filter(x => x === 'chime').length === 1 && q('#toastMsg').textContent === '⏰ 30 min left');
+        check('...the 30-min notch disappears (done)', !q('#cdNotches .notch[data-ms="1800000"]') && q('#cdNotches .notch[data-ms="900000"]'));
+        checkAlarms();
+        eq('it rings only once', played.filter(x => x === 'chime').length, 1);
+        tm.cd.endAt = Date.now() + 4 * 60000; checkAlarms();
+        eq('skipping past two alarms at once: one alert', played.filter(x => x === 'chime').length, 2);
+        click('#cdStart'); click('#cdReset');
+        check('Reset lets them all ring again (their notches come back)', tm.cd.fired.length === 0 && qa('#cdNotches .notch').length === 3);
+        const dur0 = tm.cd.duration;
+        click(q('#cdNotches .notch[data-ms="300000"] .notch-mark'));
+        eq('clicking a red notch removes that alarm', tm.cd.alarms.map(x => x / 60000), [30, 15]);
+        eq('...without turning the dial', tm.cd.duration, dur0);
+        cdSet(20 * 60000); click('#cdStart'); played.length = 0;
+        q('#cdAlarmH').value = '0'; q('#cdAlarmM').value = '10'; click('#cdAlarmAdd');
+        check('alarms can be added while it runs', tm.cd.alarms.includes(600000));
+        q('#cdAlarmH').value = '0'; q('#cdAlarmM').value = '25'; click('#cdAlarmAdd');
+        check('while running, more than the time left is refused', !tm.cd.alarms.includes(25 * 60000) && q('#cdAlarmError').textContent.includes('left'));
+        check('...alarms already behind won\'t ring late; the rest still will', tm.cd.fired.includes(1800000) && !tm.cd.fired.includes(900000) && !tm.cd.fired.includes(600000));
+        tm.cd.endAt = Date.now() + 9 * 60000; checkAlarms();
+        eq('...and at 9 min left the 15- and 10-min alarms ring (one alert)', played.filter(x => x === 'chime').length, 1);
+        click('#cdStart'); click('#cdReset');
+        q('#cdAlarmsOn').checked = false; q('#cdAlarmsOn').dispatchEvent(new Event('change'));
+        check('unticking hides the panel and the notches (alarms kept for later)', !shown(q('#cdAlarmPanel')) && !qa('#cdNotches .notch').length && tm.cd.alarms.length === 3);
+        click('#cdStart'); tm.cd.endAt = Date.now() + 9 * 60000; played.length = 0; checkAlarms();
+        check('...and they don\'t ring while off', !played.includes('chime'));
+        click('#cdStart'); click('#cdReset');
+
+        // several alarms on the same spot of the dial (a 3-hour timer)
+        q('#cdAlarmsOn').checked = true; q('#cdAlarmsOn').dispatchEvent(new Event('change'));
+        tm.cd.alarms = []; cdSet(3 * 3600000);
+        [[2, 20], [1, 20], [0, 20], [0, 50]].forEach(([h, m]) => setAlarm(h, m));
+        const spotOf = ms => q(`#cdNotches .notch[data-ms="${ms}"]`);
+        check('same spot: the first to ring is the notch', spotOf(140 * 60000) && !spotOf(140 * 60000).classList.contains('notch-dot'));
+        check('...every other one is a red dot on it', spotOf(80 * 60000)?.classList.contains('notch-dot') && spotOf(20 * 60000)?.classList.contains('notch-dot'));
+        eq('...stacked outward, one per alarm', qa('#cdNotches .notch-dot').length, 2);
+        const dotR = ms => Math.hypot(+spotOf(ms).querySelector('.notch-mark').getAttribute('cx') - 100, +spotOf(ms).querySelector('.notch-mark').getAttribute('cy') - 100);
+        check('...in the order they ring (later ones further out)', dotR(80 * 60000) < dotR(20 * 60000) && dotR(80 * 60000) > 100);
+        check('a lone alarm elsewhere is just a notch', spotOf(50 * 60000) && !spotOf(50 * 60000).classList.contains('notch-dot'));
+        check('hovering a dot says which alarm it is', spotOf(20 * 60000).querySelector('title').textContent === '⏰ 20 min left — click to remove');
+        click(spotOf(20 * 60000).querySelector('.notch-mark'));
+        check('clicking a dot removes just that alarm', !tm.cd.alarms.includes(20 * 60000) && tm.cd.alarms.includes(80 * 60000) && qa('#cdNotches .notch-dot').length === 1);
+        played.length = 0; click('#cdStart');
+        tm.cd.endAt = Date.now() + 140 * 60000 - 100; checkAlarms();
+        check('when the notch\'s alarm rings, the next one takes over the notch', played.includes('chime') && spotOf(80 * 60000) && !spotOf(80 * 60000).classList.contains('notch-dot') && !qa('#cdNotches .notch-dot').length);
+        tm.cd.endAt = Date.now() + 80 * 60000 - 100; checkAlarms();
+        check('...and when the last one there rings, the spot is empty', !qa('#cdNotches .notch').filter(n => [140, 80, 20].includes(+n.dataset.ms / 60000)).length && spotOf(50 * 60000));
+        click('#cdStart'); click('#cdReset');
+        tm = { mode: 'timer', sw: freshTimer().sw, cd: { running: false, endAt: 0, duration: 600000, left: 600000 } }; renderTimer();
+        check('timer data from before alarms existed still works', Array.isArray(tm.cd.alarms) && shown(q('.t-ring')));
+
         click('#cdReset'); click('.tmode[data-mode="stopwatch"]');
         click('#timerClose'); await sleep(350);
+
+        group = 'Sounds';
+        reset(); played.length = 0;
+        addTask('One'); addTask('Two');
+        eq('adding a task: pop', lastSound(), 'pop');
+        click(card('One').querySelector('[data-a=toggle]'));
+        eq('finishing a task: done', lastSound(), 'done');
+        click(card('Two').querySelector('[data-a=toggle]'));
+        eq('finishing the last open task: cheer', lastSound(), 'cheer');
+        click(card('Two').querySelector('[data-a=toggle]'));
+        eq('un-ticking: undo', lastSound(), 'undo');
+        click(card('Two').querySelector('.chev'));
+        q('.sub-add input').value = 'a'; q('.sub-add').requestSubmit(); q('.sub-add input').value = 'b'; q('.sub-add').requestSubmit();
+        click(qa('li.sub')[0].querySelector('[data-a=subtoggle]'));
+        eq('ticking a subtask: tick', lastSound(), 'tick');
+        click(qa('li.sub')[1].querySelector('[data-a=subtoggle]'));
+        eq('ticking the last subtask finishes the task (and everything): cheer', lastSound(), 'cheer');
+        click(card('One').querySelector('[data-a=del]'));
+        eq('deleting: crack', lastSound(), 'crack');
+        await sleep(700); click('#undoBtn');
+        eq('undo: restore', lastSound(), 'restore');
+        click('#archiveDone');
+        eq('sending to the archive: whoosh', lastSound(), 'whoosh');
+        view('archive'); click(qa('#archiveList [data-a=restore]')[0]);
+        eq('restoring from the archive: restore', lastSound(), 'restore');
+        reset({ routines: [{ id: 'sr', title: 'R', created: dayKey(-3), done: {} }] }); view('routines');
+        click(q(`li.routine .r-dot.open`));
+        eq('ticking a routine: ding', lastSound(), 'ding');
+        // the recipes themselves: rendered offline, each must be audible and must not clip
+        for (const name of Object.keys(SOUNDS)) {
+            const c = new OfflineAudioContext(1, 44100 * 1.3, 44100);
+            SOUNDS[name](c, c.destination, 0.05);
+            const data = (await c.startRendering()).getChannelData(0);
+            let peak = 0; for (const v of data) peak = Math.max(peak, Math.abs(v));
+            check(`"${name}" is audible and doesn't clip`, peak > 0.02 && peak < 0.5, peak.toFixed(3));
+        }
+        // switching sounds off from the ⋯ menu
+        askChoice = () => Promise.resolve('sound');
+        click('#menuBtn'); await sleep(0);
+        check('⋯ → Sounds turns them off (and is saved with your data)', state.sound === false && !soundOn() && q('#toastMsg').textContent.includes('off'));
+        let realPlays = 0; const realRecipe = SOUNDS.done, realAlarmRecipe = SOUNDS.alarm;
+        SOUNDS.done = () => { realPlays++; }; SOUNDS.alarm = () => { realPlays += 100; };
+        realSfx('done');
+        eq('when off, effects stay silent', realPlays, 0);
+        realSfx('alarm', { always: true });
+        eq('...but the timer alarm still rings', realPlays, 100);
+        click('#menuBtn'); await sleep(0);
+        check('...and the menu turns them back on', soundOn());
+        SOUNDS.done = realRecipe; SOUNDS.alarm = realAlarmRecipe; askChoice = realChoice;
 
         group = 'Backup';
         reset(); addTask('Backed up');
@@ -703,13 +878,90 @@
         click('#menuBtn'); await sleep(0);
         URL.createObjectURL = origURL; HTMLAnchorElement.prototype.click = origClick; askChoice = realChoice;
         check('download file name', /^tasky-\d{4}-\d{2}-\d{2}\.json$/.test(fileName), fileName);
-        eq('backup holds the whole state', JSON.parse(await blob.text()), JSON.parse(JSON.stringify(state)));
+        eq('backup holds the whole state + the scratchpad', JSON.parse(await blob.text()), JSON.parse(JSON.stringify({ ...state, scratchpad: padStrokes })));
+        check('remembers when you last backed up', Date.now() - state.lastBackup < 5000);
         const dt = new DataTransfer();
         dt.items.add(new File([JSON.stringify({ dark: false, tasks: [{ id: 'i', title: 'Imported', done: false, prio: 0, cat: 'Casual', due: '' }] })], 'b.json'));
         q('#importFile').files = dt.files;
         q('#importFile').dispatchEvent(new Event('change'));
         await sleep(100);
         eq('import replaces the list', titles(), ['Imported']);
+
+        group = 'Data safety';
+        // a pretend browser storage, so this group can test real saving without touching your data
+        const fake = new Map(); let full = false;
+        const realGet = Storage.prototype.getItem, realSet = Storage.prototype.setItem;
+        Storage.prototype.getItem = function (k) { return fake.has(k) ? fake.get(k) : null; };
+        Storage.prototype.setItem = function (k, v) { if (full) throw new DOMException('full', 'QuotaExceededError'); fake.set(k, String(v)); };
+        const storedState = () => JSON.parse(fake.get(KEY) || 'null');
+        try {
+            save = realSave;
+            reset(); addTask('Saved one');
+            check('saving writes with a revision number', storedState()?.tasks.some(t => t.title === 'Saved one') && storedState().rev > 0);
+            alerts.length = 0; full = true;
+            addTask('While full');
+            check('storage full: red warning bar appears', shown(q('#saveBar')) && q('#saveBar').classList.contains('danger') && q('#saveBarText').textContent.includes("aren't being saved"));
+            check('...and a message explains it once', alerts.length === 1 && alerts[0].includes("can't be saved"));
+            check('...the change is still on screen (kept in memory)', titles().includes('While full'));
+            addTask('Still full');
+            eq('...no repeated pop-ups while it stays full', alerts.length, 1);
+            full = false; addTask('Space again');
+            check('space again: bar goes away and everything is saved', !shown(q('#saveBar')) && ['While full', 'Still full', 'Space again'].every(x => storedState().tasks.some(t => t.title === x)));
+
+            // another window saves something
+            const other = storedState(); other.rev += 1; other.tasks.unshift({ id: 'o1', title: 'From other window', done: false, prio: 0, cat: 'Casual', due: '' });
+            fake.set(KEY, JSON.stringify(other));
+            window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: fake.get(KEY) }));
+            check('a change in another window shows up here at once', titles().includes('From other window') && q('#toastMsg').textContent === 'Updated from another window');
+            addTask('After sync');
+            check('...and saving afterwards keeps both', ['From other window', 'After sync'].every(x => storedState().tasks.some(t => t.title === x)));
+
+            // safety net: this window missed an update (no event) and then tries to save
+            const sneaky = storedState(); sneaky.rev += 5; sneaky.tasks.unshift({ id: 'o2', title: 'Saved elsewhere', done: false, prio: 0, cat: 'Casual', due: '' });
+            fake.set(KEY, JSON.stringify(sneaky));
+            alerts.length = 0;
+            addTask('Stale change');
+            check("an out-of-date window doesn't overwrite the other window's data", storedState().tasks.some(t => t.title === 'Saved elsewhere') && !storedState().tasks.some(t => t.title === 'Stale change'));
+            check('...it refreshes and tells you your last change was not applied', titles().includes('Saved elsewhere') && alerts.some(a => a.includes('another window') && a.includes('not applied')));
+
+            // backup reminder
+            fake.delete('MyTasky.backupSnooze');
+            state.lastBackup = Date.now() - 8 * 86400000; commit();
+            check('8 days without a backup: gentle reminder', shown(q('#saveBar')) && !q('#saveBar').classList.contains('danger') && q('#saveBarText').textContent.includes('8 days'));
+            click('#saveBarLater');
+            check('"Later" hides it until tomorrow', !shown(q('#saveBar')) && +fake.get('MyTasky.backupSnooze') > Date.now() + 23 * 3600000);
+            fake.delete('MyTasky.backupSnooze');
+            delete state.lastBackup; state.backupSince = Date.now() - 10 * 86400000; commit();
+            check('never backed up (after a week of use): reminder says so', q('#saveBarText').textContent.includes("haven't made a backup"));
+            let dl = null; const oc = HTMLAnchorElement.prototype.click, ou = URL.createObjectURL;
+            HTMLAnchorElement.prototype.click = function () { dl = this.download; }; URL.createObjectURL = () => 'blob:x';
+            click('#saveBarBackup');
+            HTMLAnchorElement.prototype.click = oc; URL.createObjectURL = ou;
+            check('the bar\'s button downloads a backup, then the reminder goes away', /^tasky-/.test(dl) && !shown(q('#saveBar')) && storedState().lastBackup > Date.now() - 5000);
+            state.lastBackup = Date.now() - 3 * 86400000; commit();
+            check('backed up 3 days ago: no reminder', !shown(q('#saveBar')));
+
+            // loading an old backup file must not trip the other-window check
+            const before = storedState().rev;
+            const bdt = new DataTransfer();
+            bdt.items.add(new File([JSON.stringify({ rev: 1, tasks: [{ id: 'b', title: 'From backup', done: false, prio: 0, cat: 'Casual', due: '' }], scratchpad: [{ tool: 'pen', color: 'ink', size: 3, points: [[1, 1]] }] })], 'old.json'));
+            q('#importFile').files = bdt.files; q('#importFile').dispatchEvent(new Event('change')); await sleep(100);
+            check('loading an old backup saves fine (no false "other window" alarm)', storedState().tasks[0]?.title === 'From backup' && storedState().rev > before);
+            check('...and restores its scratchpad', padStrokes.length === 1);
+
+            // scratchpad + timer follow other windows too
+            fake.set(PAINT_KEY, JSON.stringify([{ tool: 'pen', color: 'red', size: 6, points: [[5, 5]] }, { tool: 'pen', color: 'red', size: 6, points: [[9, 9]] }]));
+            window.dispatchEvent(new StorageEvent('storage', { key: PAINT_KEY, newValue: fake.get(PAINT_KEY) }));
+            eq('scratchpad follows another window', padStrokes.length, 2);
+            fake.set(TIMER_KEY, JSON.stringify({ ...tm, sw: { running: true, startedAt: Date.now() - 5000, base: 0, laps: [] } }));
+            window.dispatchEvent(new StorageEvent('storage', { key: TIMER_KEY, newValue: fake.get(TIMER_KEY) }));
+            check('stopwatch started in another window runs here too', tm.sw.running && q('#timerBtn').classList.contains('live'));
+            tm.sw.running = false; renderTimer();
+        } finally {
+            Storage.prototype.getItem = realGet; Storage.prototype.setItem = realSet;
+            save = () => {}; storageBroken = false; renderSaveBar();
+        }
+        padStrokes = []; savePaint = () => {};
 
         group = 'In-app dialogs';
         reset(); addTask('Keep me', { cat: 'Study' });
@@ -755,9 +1007,208 @@
         click('#catClose');
         // backup menu uses the choice dialog
         click('#menuBtn'); await sleep(50);
-        check('backup menu is an in-app choice', dlg.open && qa('.ask-choice').length === 2);
+        eq('the ⋯ menu is an in-app choice (backup ×2 + sounds)', [dlg.open, qa('.ask-choice b').map(b => b.textContent)], [true, ['Download backup', 'Load backup', 'Sounds: on']]);
         click('#askCancel'); await sleep(350);
         eq('the browser\'s grey boxes were never used', nativeCalls, []);
+
+        group = 'Celebration';
+        const parties = [], realCelebrate = celebrate;
+        celebrate = (from, size) => parties.push(size);
+        reset(); addTask('One'); addTask('Two');
+        click(card('One').querySelector('[data-a=toggle]'));
+        eq('one of two done: just a tiny pop, no party yet', parties, ['tiny']);
+        eq('...just the normal ding', lastSound(), 'done');
+        click(card('Two').querySelector('[data-a=toggle]'));
+        eq('the last task done: big party', parties, ['tiny', 'big']);
+        eq('...with the fanfare', lastSound(), 'cheer');
+        click(card('Two').querySelector('[data-a=toggle]'));
+        eq('un-ticking it: no party', parties, ['tiny', 'big']);
+        parties.length = 0;
+        reset(); addTask('Today A', { due: dayKey(0) }); addTask('Late B', { due: dayKey(-2) }); addTask('Someday'); addTask('Next week', { due: dayKey(7) });
+        click(card('Today A').querySelector('[data-a=toggle]'));
+        eq('a today task done while a late one is still open: only the tiny pop', parties, ['tiny']);
+        click(card('Someday').querySelector('[data-a=toggle]'));
+        eq('finishing an undated task never counts as "today done"', parties, ['tiny', 'tiny']);
+        click(card('Late B').querySelector('[data-a=toggle]'));
+        eq('the last task due today (or late) done: small party', parties, ['tiny', 'tiny', 'small']);
+        eq('...and a toast says so', q('#toastMsg').textContent, "That's everything for today! 🎉");
+        reset(); addTask('Parent'); task('Parent').subs = [{ id: 'p1', title: 'a', done: true }, { id: 'p2', title: 'b', done: false }]; task('Parent').open = true; commit();
+        click(q('#list li.sub[data-sid="p2"] [data-a=subtoggle]'));
+        eq('finishing the last subtask of the last task also celebrates', parties, ['tiny', 'tiny', 'small', 'big']);
+        celebrate = realCelebrate;
+        reset(); addTask('Pop 1'); addTask('Pop 2');
+        const popBefore = qa('.confetti').length;
+        q('.progress-card').classList.remove('party');
+        click(card('Pop 1').querySelector('[data-a=toggle]'));
+        const popped = qa('.confetti').length - popBefore;
+        check('ticking one task off throws a small handful of confetti', popped > 0 && popped <= 20, popped);
+        check('...without the big glow', !q('.progress-card').classList.contains('party'));
+        await sleep(1200);
+        eq('...and it is gone quickly', qa('.confetti').length, 0);
+        reset(); addTask('Real one');
+        const confettiBefore = qa('.confetti').length;
+        click(card('Real one').querySelector('[data-a=toggle]'));
+        check('real confetti is thrown', qa('.confetti').length - confettiBefore >= 60, qa('.confetti').length);
+        check('...from the button that was pressed', (() => { const c = qa('.confetti'); return c.length && getComputedStyle(c[c.length - 1]).position === 'fixed'; })());
+        check('the progress card glows', q('.progress-card').classList.contains('party'));
+        await sleep(2700);
+        eq('confetti cleans itself up', qa('.confetti').length, 0);
+
+        group = 'Bulk actions';
+        reset();
+        addTask('A', { prio: '1' }); addTask('B', { prio: '1' }); addTask('C', { prio: '1' }); addTask('D', { prio: '1' }); addTask('Other', { prio: '3' });
+        check('select bar is hidden at first', !shown(q('#bulkBar')) && shown(q('#taskFooter')));
+        click('#selectBtn');
+        check('Select opens the bar instead of the footer', shown(q('#bulkBar')) && !shown(q('#taskFooter')));
+        eq('cards turn into tick boxes, no buttons', [qa('#list li.task.picking').length, qa('#list li.task [data-a]').length], [5, 0]);
+        eq('nothing picked yet', q('#bulkCount').textContent, 'Pick some tasks');
+        check('actions wait for a pick', qa('#bulkBar [data-b]').every(b => b.disabled));
+        click(card('B')); click(card('D'));
+        eq('clicking cards picks them', [...picked].map(id => find(id).title).sort(), ['B', 'D']);
+        eq('count', q('#bulkCount').textContent, '2 selected');
+        check('picked cards are marked', card('B').classList.contains('picked') && card('B').getAttribute('aria-checked') === 'true' && !card('A').classList.contains('picked'));
+        check('picking does not tick the task off', !task('B').done);
+        click(card('B'));
+        eq('click again un-picks', [...picked].map(id => find(id).title), ['D']);
+        click(card('D')); click(card('D'));   // D picked again, so the range starts from D
+        card('A').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+        eq('Shift-click picks the whole range', [...picked].map(id => find(id).title).sort(), ['A', 'B', 'C', 'D']);
+        card('C').dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+        eq('Space on a card toggles it too', picked.has(task('C').id), false);
+        click('#bulkAll');
+        eq('Select all picks every visible task', picked.size, 5);
+        eq('...and turns into Select none', q('#bulkAll').textContent, 'Select none');
+        click('#bulkAll');
+        eq('Select none clears', picked.size, 0);
+        click('.tab[data-f="1"]');
+        click('#bulkAll');
+        eq('Select all only takes what the filter shows', picked.size, 4);
+        click('.tab[data-f="3"]');
+        eq('changing the filter drops picks you can no longer see', picked.size, 0);
+        click('.tab[data-f="all"]');
+
+        click(card('A')); click(card('C'));
+        askChoice = () => Promise.resolve('3');
+        click('#bulkBar [data-b="prio"]'); await sleep(0);
+        eq('priority for all picked at once', [task('A').prio, task('B').prio, task('C').prio], [3, 1, 3]);
+        eq('toast', q('#toastMsg').textContent, '2 tasks set to Emergency');
+        check('still selecting after an edit', selecting && picked.size === 2);
+        click('#undoBtn');
+        eq('undo puts the old priorities back', [task('A').prio, task('C').prio], [1, 1]);
+        askChoice = () => Promise.resolve('Study');
+        click('#bulkBar [data-b="cat"]'); await sleep(0);
+        eq('category for all picked', [task('A').cat, task('C').cat, task('B').cat], ['Study', 'Study', 'Casual']);
+        askChoice = () => Promise.resolve(dayKey(1));
+        click('#bulkBar [data-b="due"]'); await sleep(0);
+        eq('date for all picked', [task('A').due, task('C').due], [dayKey(1), dayKey(1)]);
+        eq('date toast', q('#toastMsg').textContent, '2 tasks dated Tomorrow');
+        askChoice = () => Promise.resolve('');
+        click('#bulkBar [data-b="due"]'); await sleep(0);
+        eq('"No date" clears it', [task('A').due, task('C').due], ['', '']);
+        askChoice = () => Promise.resolve(null);
+        click('#bulkBar [data-b="prio"]'); await sleep(0);
+        eq('cancelling the choice changes nothing', [task('A').prio, task('C').prio], [1, 1]);
+        askChoice = realChoice;
+
+        task('A').subs = [{ id: 'x1', title: 'x', done: false }]; commit();
+        click('#bulkBar [data-b="done"]');
+        check('Done ticks all picked (and their subtasks)', task('A').done && task('C').done && task('A').subs[0].done && !task('B').done);
+        eq('the button now offers Undone', q('#bulkDoneLabel').textContent, 'Undone');
+        click('#bulkBar [data-b="done"]');
+        check('Undone un-ticks them', !task('A').done && !task('C').done && !task('A').subs[0].done);
+        click('#bulkBar [data-b="done"]'); click('#undoBtn');
+        check('undo after Done', !task('A').done && !task('C').done);
+
+        click('#bulkBar [data-b="archive"]');
+        eq('Archive moves the picked tasks out', titles(), ['Other', 'D', 'B']);
+        check('...as finished tasks in the archive', state.archive.length === 2 && state.archive.every(t => t.done && t.archivedAt));
+        check('select mode ends', !selecting && !shown(q('#bulkBar')) && shown(q('#taskFooter')));
+        click('#undoBtn');
+        eq('undo brings them back in place', titles(), ['Other', 'D', 'C', 'B', 'A']);
+        check('...not done, archive empty again', !task('A').done && !task('C').done && state.archive.length === 0 && !('archivedAt' in task('A')));
+
+        click('#selectBtn'); click(card('B')); click(card('Other'));
+        click('#bulkBar [data-b="del"]'); await sleep(120);
+        check('Delete breaks the cards', qa('.fx-piece').length >= 4, qa('.fx-piece').length);
+        await sleep(900);
+        eq('...and removes them', titles(), ['D', 'C', 'A']);
+        eq('toast', q('#toastMsg').textContent, '2 tasks deleted');
+        click('#undoBtn');
+        eq('undo restores both at their places', titles(), ['Other', 'D', 'C', 'B', 'A']);
+
+        card('D').dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+        check('Ctrl-click a task starts selecting with it', selecting && picked.size === 1 && picked.has(task('D').id));
+        check('...without ticking it', !task('D').done);
+        key_('Escape');
+        check('Esc stops selecting', !selecting && picked.size === 0 && qa('#list li.task [data-a]').length > 0);
+        click('#selectBtn'); click('#selectBtn');
+        check('the Select button toggles back off', !selecting);
+        await sleep(700);
+
+        group = 'Sliding tabs';
+        reset();
+        const pillOf = sel => q(sel + ' > .tab-slider');
+        const sits = (pill, btn) => pill.style.transform.replace(/ /g, '') === `translate(${btn.offsetLeft}px,${btn.offsetTop}px)` && pill.style.width === btn.offsetWidth + 'px';
+        check('every tab bar has one sliding highlight', ['#tabs', '#statScope', '#timerTabs', '#views'].every(s => qa(s + ' > .tab-slider').length === 1));
+        check('it starts on the selected tab', sits(pillOf('#tabs'), q('#tabs .tab.on')));
+        click('.tab[data-f="3"]'); await sleep(0);
+        check('picking a priority moves it there', sits(pillOf('#tabs'), q('.tab[data-f="3"]')));
+        eq('...and takes on that priority\'s color', pillOf('#tabs').dataset.look, '3');
+        check('it slides (has a transition) instead of jumping', getComputedStyle(pillOf('#tabs')).transitionDuration.split(',')[0] !== '0s');
+        click('.tab[data-f="0"]'); await sleep(0);
+        eq('No Priority gets the plain look', pillOf('#tabs').dataset.look, 'plain');
+        check('the selected tab has no box of its own (the pill is the box)', getComputedStyle(q('.tab[data-f="0"]')).backgroundColor === 'rgba(0, 0, 0, 0)');
+        click('.tab[data-f="all"]');
+        view('archive'); await sleep(0);
+        check('the Tasks / Routines / Stats / Archive bar slides too', sits(pillOf('#views'), q('.view-btn[data-view="archive"]')));
+        view('stats'); await sleep(50);
+        check('a bar that was hidden finds its place when it shows up', sits(pillOf('#statScope'), q('#statScope .on')));
+        view('tasks');
+
+        group = 'Logo';
+        const logo = q('header img.logo');
+        check('the header shows the orange logo', logo && logo.getAttribute('src') === 'img/logo.svg' && logo.complete && logo.naturalWidth > 0, logo && logo.naturalWidth);
+        check('...and the browser tab uses it too', q('link[rel="icon"][href="img/logo.svg"]'));
+
+        group = 'Routine icon';
+        reset(); view('routines');
+        const rIco = q('.view-btn[data-view="routines"] img.ico');
+        check('the Routines tab shows the orange arrows icon', rIco && rIco.getAttribute('src') === 'img/routine.svg' && !q('.view-btn[data-view="routines"]').textContent.includes('🔁'));
+        const eIco = q('#routineGrid .empty img');
+        check('...and so does the empty routines page', eIco && eIco.getAttribute('src') === 'img/routine.svg');
+        await sleep(100);
+        check('the icon file loads', rIco.naturalWidth > 0 && eIco.naturalWidth > 0);
+        view('tasks');
+
+        group = 'Stats icon';
+        reset(); view('stats');
+        const sIco = q('.view-btn[data-view="stats"] img.ico');
+        check('the Stats tab shows the orange chart icon', sIco && sIco.getAttribute('src') === 'img/stats.svg' && !q('.view-btn[data-view="stats"]').textContent.includes('📊'));
+        const sEmpty = qa('.chart-empty img').filter(i => i.getAttribute('src') === 'img/stats.svg');
+        check('...and so do the empty charts', sEmpty.length > 0 && !q('[data-view="stats"].view').textContent.includes('📊'));
+        await sleep(100);
+        check('the icon file loads', sIco.naturalWidth > 0 && sEmpty.every(i => i.naturalWidth > 0));
+        view('tasks');
+
+        group = 'Tasks & Archive icons';
+        reset();
+        const tIco = q('.view-btn[data-view="tasks"] img.ico'), aIco = q('.view-btn[data-view="archive"] img.ico');
+        check('the Tasks tab shows the orange tick-box icon', tIco && tIco.getAttribute('src') === 'img/tasks.svg' && !q('.view-btn[data-view="tasks"]').textContent.includes('📋'));
+        check('the empty task list keeps its heart', q('#list .empty')?.textContent.includes('🧡'));
+        check('the Archive tab shows the orange box icon', aIco && aIco.getAttribute('src') === 'img/archive.svg' && !q('.view-btn[data-view="archive"]').textContent.includes('🗄'));
+        view('archive');
+        const aEmpty = q('#archiveList .empty img');
+        check('...and so does the empty archive', aEmpty && aEmpty.getAttribute('src') === 'img/archive.svg');
+        await sleep(100);
+        check('the icon files load', tIco.naturalWidth > 0 && aIco.naturalWidth > 0 && aEmpty.naturalWidth > 0);
+        view('tasks');
+
+        group = 'English everywhere';
+        eq('the date under the title is in English', q('#today').textContent, new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' }));
+        const turkish = /[çğıöşüÇĞİÖŞÜ]/;
+        const words = [...document.querySelectorAll('body *')].filter(el => el.children.length === 0 && el.id !== 'list' && !el.closest('#list, #archiveList'))
+            .map(el => el.textContent + ' ' + (el.getAttribute('title') || '') + ' ' + (el.getAttribute('placeholder') || ''));
+        eq('no Turkish letters in the interface text', words.filter(w => turkish.test(w)), []);
 
         group = 'Hidden means hidden';
         reset(); view('stats');

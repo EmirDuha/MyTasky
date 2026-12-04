@@ -44,7 +44,7 @@ function renderStats() {
 
 // ----- one card: donut + legend -----
 function chartCard(title, slices, total) {
-    if (!total) return `<h3 class="chart-title">${title}</h3><div class="empty chart-empty"><div>📊</div>No tasks here yet.</div>`;
+    if (!total) return `<h3 class="chart-title">${title}</h3><div class="empty chart-empty"><div><img class="empty-ico" src="img/stats.svg" alt=""></div>No tasks here yet.</div>`;
     return `<h3 class="chart-title">${title}</h3>
       <p class="chart-hint">Click a slice to see those tasks</p>
       <div class="chart-body">
@@ -138,7 +138,7 @@ const HM_WEEKS = 26;
 function renderHeatmap() {
     const box = $('statHeat'), rs = state.routines;
     if (!rs.length) {
-        box.innerHTML = `<h3 class="chart-title">Routine activity</h3><div class="empty chart-empty"><div>🔁</div>Add routines to see your activity here.</div>`;
+        box.innerHTML = `<h3 class="chart-title">Routine activity</h3><div class="empty chart-empty"><div><img class="empty-ico" src="img/routine.svg" alt=""></div>Add routines to see your activity here.</div>`;
         return;
     }
     const today = dateKey(), start = new Date(); start.setHours(0, 0, 0, 0);

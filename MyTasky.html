@@ -5,17 +5,27 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MyTasky</title>
+    <link rel="icon" type="image/svg+xml" href="img/logo.svg">
+    <link rel="icon" type="image/png" href="img/icon.png">
+    <link rel="apple-touch-icon" href="img/icon.png">
     <meta name="theme-color" content="#ff7a1a">
     <link rel="stylesheet" href="MyTasky.css">
 </head>
 
 <body>
 
+    <!-- red "not saving" warning / orange backup reminder (main.js) -->
+    <div class="save-bar" id="saveBar" hidden>
+        <span id="saveBarText"></span>
+        <button type="button" id="saveBarBackup">Download backup</button>
+        <button type="button" class="later" id="saveBarLater">Later</button>
+    </div>
+
     <div class="wrap">
         <header>
 
             <div class="brand">
-                <div class="logo">🍊</div>
+                <img class="logo" src="img/logo.svg" alt="MyTasky logo">
                 <div>
                     <h1>MyTasky</h1>
                     <div class="date" id="today"></div>
@@ -39,10 +49,10 @@
         </div>
 
         <nav class="views" id="views">
-            <button class="view-btn on" data-view="tasks">📋 Tasks</button>
-            <button class="view-btn" data-view="routines">🔁 Routines <span class="badge" id="routineBadge"></span></button>
-            <button class="view-btn" data-view="stats">📊 Stats</button>
-            <button class="view-btn" data-view="archive">🗄 Archive <span class="badge" id="archiveBadge"></span></button>
+            <button class="view-btn on" data-view="tasks"><img class="ico" src="img/tasks.svg" alt=""> Tasks</button>
+            <button class="view-btn" data-view="routines"><img class="ico" src="img/routine.svg" alt=""> Routines <span class="badge" id="routineBadge"></span></button>
+            <button class="view-btn" data-view="stats"><img class="ico" src="img/stats.svg" alt=""> Stats</button>
+            <button class="view-btn" data-view="archive"><img class="ico" src="img/archive.svg" alt=""> Archive <span class="badge" id="archiveBadge"></span></button>
         </nav>
 
         <!-- ===== TASKS VIEW ===== -->
@@ -54,11 +64,13 @@
                 <button class="add-btn" type="submit">Add</button>
             </div>
             <div class="add-opts">
+                <!-- round color dots where the browser can style dropdowns; the emoji are the fallback elsewhere -->
                 <select id="newPrio" title="Priority">
-                    <option value="0">No Priority</option>
-                    <option value="1">🟡 Whatever</option>
-                    <option value="2">🟠 Important</option>
-                    <option value="3">🔴 Emergency</option>
+                    <button type="button"><selectedcontent></selectedcontent></button>
+                    <option value="0"><i class="dot" style="--c:var(--prio-0)"></i><span>No Priority</span></option>
+                    <option value="1"><i class="dot" style="--c:var(--prio-1)"></i><span><b class="emo">🟡 </b>Whatever</span></option>
+                    <option value="2"><i class="dot" style="--c:var(--prio-2)"></i><span><b class="emo">🟠 </b>Important</span></option>
+                    <option value="3"><i class="dot" style="--c:var(--prio-3)"></i><span><b class="emo">🔴 </b>Emergency</span></option>
                 </select>
                 <select id="newCat" title="Category"></select>
                 <input type="date" id="newDate" title="Date">
@@ -74,14 +86,32 @@
                 <button class="tab" data-f="0">NP</button>
             </div>
             <input class="search" id="search" placeholder="🔍 Search...">
+            <button class="select-btn" id="selectBtn" title="Select several tasks (or Ctrl/⌘-click a task)">☑ Select</button>
         </div>
         <div class="chips" id="chips"></div>
 
         <ul id="list"></ul>
 
-        <div class="footer">
+        <div class="footer" id="taskFooter">
             <span id="leftText"></span>
             <button class="link" id="archiveDone">🗄 Send to Archive</button>
+        </div>
+
+        <!-- shown instead of the footer while selecting tasks -->
+        <div class="bulk-bar" id="bulkBar" hidden>
+            <button class="bulk-x" id="bulkCancel" title="Stop selecting (Esc)">✕</button>
+            <div class="bulk-info">
+                <b id="bulkCount">Pick tasks</b>
+                <button class="link" id="bulkAll">Select all</button>
+            </div>
+            <div class="bulk-acts">
+                <button class="bulk-act" data-b="done" title="Mark as done"><span>✓</span><i id="bulkDoneLabel">Done</i></button>
+                <button class="bulk-act" data-b="prio" title="Change priority"><span>⚑</span><i>Priority</i></button>
+                <button class="bulk-act" data-b="cat" title="Change category"><span>🏷</span><i>Category</i></button>
+                <button class="bulk-act" data-b="due" title="Change date"><span>📅</span><i>Date</i></button>
+                <button class="bulk-act" data-b="archive" title="Send to archive"><span>🗄</span><i>Archive</i></button>
+                <button class="bulk-act danger" data-b="del" title="Delete"><span>🗑</span><i>Delete</i></button>
+            </div>
         </div>
 
         </section>
@@ -205,6 +235,7 @@
                         <circle class="ring-track" cx="100" cy="100" r="88"></circle>
                         <circle class="ring-fill" id="cdBase" cx="100" cy="100" r="88"></circle>
                         <circle class="ring-fill" id="cdRing" cx="100" cy="100" r="88" transform="rotate(-90 100 100)"></circle>
+                        <g class="notches" id="cdNotches"></g>
                         <circle class="knob" id="cdKnob" cx="100" cy="12" r="11" tabindex="0" role="slider"
                             aria-label="Timer length" aria-valuemin="0" aria-valuemax="300"></circle>
                     </svg>
@@ -218,7 +249,24 @@
                     </div>
                 </div>
                 <p class="t-hint" id="cdHint">Drag the dial or type a time</p>
-                <div class="t-presets" id="cdPresets"></div>
+                <div class="t-presets">
+                    <div class="t-presets" id="cdPresets"></div>
+                    <label class="alarm-toggle" title="Short alerts at chosen times left">
+                        <input type="checkbox" id="cdAlarmsOn"> ⏰ Alarms
+                    </label>
+                </div>
+                <div class="alarm-panel" id="cdAlarmPanel" hidden>
+                    <div class="alarm-row">
+                        <div class="alarm-time" id="cdAlarmTime" title="Time left when it rings">
+                            <input class="a-in" id="cdAlarmH" type="text" inputmode="numeric" value="00" title="Hours (0–5)" autocomplete="off">
+                            <span>:</span>
+                            <input class="a-in" id="cdAlarmM" type="text" inputmode="numeric" value="00" title="Minutes" autocomplete="off">
+                            <small>left</small>
+                        </div>
+                        <button type="button" id="cdAlarmAdd">Add</button>
+                    </div>
+                    <p class="alarm-error" id="cdAlarmError" hidden></p>
+                </div>
                 <div class="t-buttons">
                     <button type="button" class="ask-btn ghost" id="cdReset">Reset</button>
                     <button type="button" class="ask-btn" id="cdStart">Start</button>
@@ -288,9 +336,11 @@
     <script src="js/effects.js"></script>
     <script src="js/core.js"></script>
     <script src="js/modal.js"></script>
+    <script src="js/sounds.js"></script>
     <script src="js/files.js"></script>
     <script src="js/categories.js"></script>
     <script src="js/tasks.js"></script>
+    <script src="js/bulk.js"></script>
     <script src="js/main.js"></script>
     <script src="js/archive.js"></script>
     <script src="js/routines.js"></script>

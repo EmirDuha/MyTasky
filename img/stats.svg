@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- MyTasky stats icon: a line chart climbing to an arrow -->
+  <g fill="none" stroke="#ff7a1a" stroke-width="46" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M40 40 V472 H472"/>
+    <path d="M118 372 L208 248 L300 330 L432 140"/>
+    <path d="M318 128 L444 116 L456 238"/>
+  </g>
+</svg>

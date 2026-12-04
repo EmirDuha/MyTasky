@@ -15,7 +15,13 @@ let padBrush = { tool: 'pen', color: 'ink', size: 3 };
 let padCurrent = null;                        // the stroke being drawn right now
 
 function loadPaint() { try { return JSON.parse(localStorage.getItem(PAINT_KEY)) || []; } catch (e) { return []; } }
-function savePaint() { try { localStorage.setItem(PAINT_KEY, JSON.stringify(padStrokes)); } catch (e) { } }
+function savePaint() { storageWrite(PAINT_KEY, JSON.stringify(padStrokes)); }
+// another window drew something: show it here too
+window.addEventListener('storage', e => {
+    if (e.key !== PAINT_KEY) return;
+    padStrokes = loadPaint(); padPast = []; padFuture = [];
+    if ($('paintDialog').open) { drawAll(); renderPaintBar(); }
+});
 
 // every change goes through here so it can be undone
 function setStrokes(next) { padPast.push(padStrokes); padFuture = []; padStrokes = next; savePaint(); drawAll(); renderPaintBar(); }

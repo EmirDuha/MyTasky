@@ -71,10 +71,16 @@ async function removeFile(t, f, from) {
 
 // ----- preview (grows out of the clicked file) -----
 let previewUrl = null, previewFile = null;
+function clearPreview() {
+    $('fileView').innerHTML = '';
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = previewFile = null;
+}
 async function openFile(f, from) {
     let blob;
     try { blob = await getFile(f.id); } catch (e) { }
     if (!blob) return showNotice(`"${f.name}" could not be found. It may have been saved in another browser.`, { title: 'File not found', icon: '📄', from });
+    clearPreview();                                  // the previous file, if its preview is still closing
     previewFile = f; previewUrl = URL.createObjectURL(blob);
     $('fileName').textContent = f.name;
     $('fileView').innerHTML = f.type === 'application/pdf'
@@ -87,11 +93,8 @@ $('fileDownload').addEventListener('click', () => {
 });
 $('fileClose').addEventListener('click', () => popClose($('fileDialog')));
 $('fileDialog').addEventListener('click', e => { if (e.target === $('fileDialog')) popClose($('fileDialog')); }); // backdrop
-$('fileDialog').addEventListener('close', () => {
-    $('fileView').innerHTML = '';
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    previewUrl = previewFile = null;
-});
+// the browser reports "closed" a moment later — if a new file has been opened by then, keep it
+$('fileDialog').addEventListener('close', () => { if (!$('fileDialog').open) clearPreview(); });
 
 // ----- tidy up on start: drop stored files no task points to anymore -----
 // (deleted tasks keep their files until the next start, so Undo still works)
