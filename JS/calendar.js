@@ -2,7 +2,8 @@
 // Month view opened from the header. Days with due tasks show their number in a
 // category color; hovering lists every task due that day.
 // Color rule: highest priority wins; on a tie, the alphabetically first title wins.
-// Uses core.js (state, $, esc, renderers, dateKey, mondayIndex, WEEKDAYS, prioTag) and categories.js (catColor).
+// Uses core.js (state, $, esc, renderers, dateKey, mondayIndex, WEEKDAYS, prioTag), categories.js (catColor)
+// and effects.js (popOpen, popClose).
 
 let calMonth = new Date();
 
@@ -58,12 +59,12 @@ $('calGrid').addEventListener('mouseover', e => { const c = e.target.closest('.c
 $('calGrid').addEventListener('mouseleave', hideTip);
 
 // open / navigate / close
-$('calBtn').addEventListener('click', () => { calMonth = new Date(); renderCalendar(); $('calDialog').showModal(); });
+$('calBtn').addEventListener('click', () => { calMonth = new Date(); renderCalendar(); popOpen($('calDialog'), $('calBtn')); });
 $('calPrev').addEventListener('click', () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); renderCalendar(); });
 $('calNext').addEventListener('click', () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); renderCalendar(); });
 $('calToday').addEventListener('click', () => { calMonth = new Date(); renderCalendar(); });
-$('calClose').addEventListener('click', () => $('calDialog').close());
-$('calDialog').addEventListener('click', e => { if (e.target === $('calDialog')) $('calDialog').close(); }); // backdrop
+$('calClose').addEventListener('click', () => popClose($('calDialog')));
+$('calDialog').addEventListener('click', e => { if (e.target === $('calDialog')) popClose($('calDialog')); }); // backdrop
 
 // keep it fresh if tasks change while it's open
 renderers.push(() => { if ($('calDialog').open) renderCalendar(); });

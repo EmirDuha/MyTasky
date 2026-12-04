@@ -34,6 +34,21 @@ function allTimeStats(r) {
     return { done, missed };
 }
 
+// 🔥 streak: days in a row done, up to today. Until today is ticked the streak still
+// counts from yesterday — it only breaks once a day ends without a tick.
+function streaks(r) {
+    const today = dateKey(), d = new Date();
+    if (!r.done[today]) d.setDate(d.getDate() - 1);
+    let current = 0;
+    for (; dateKey(d) >= r.created && r.done[dateKey(d)]; d.setDate(d.getDate() - 1)) current++;
+    let best = 0, run = 0;
+    for (const x = new Date(r.created + 'T00:00'); dateKey(x) <= today; x.setDate(x.getDate() + 1)) {
+        run = r.done[dateKey(x)] ? run + 1 : 0;
+        best = Math.max(best, run);
+    }
+    return { current, best };
+}
+
 function renderRoutines() {
     const today = dateKey(), days = weekDays(weekOffset), keys = days.map(d => dateKey(d));
     const fmt = d => d.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
@@ -55,13 +70,14 @@ function renderRoutines() {
         const states = keys.map(k => dayState(r, k, today));
         const counted = states.filter(s => isDone(s) || s === 'missed').length;
         const doneWeek = states.filter(isDone).length;
-        const all = allTimeStats(r);
+        const all = allTimeStats(r), streak = streaks(r);
         const cells = keys.map((k, i) => {
             const s = states[i], off = s !== 'open' && s !== 'marked'; // only today is clickable
             return `<button class="r-dot ${s}" data-day="${k}" ${off ? 'disabled' : ''} title="${WEEKDAYS[i]} · ${s}">${isDone(s) ? '✓' : ''}</button>`;
         }).join('');
         return `<li class="r-row routine" data-id="${r.id}">
           <div class="r-name"><span class="title" title="Double-click to rename">${esc(r.title)}</span>
+            ${streak.current ? `<span class="streak" title="${streak.current} days in a row · best ${streak.best}"><i class="flame">🔥</i> ${streak.current}</span>` : ''}
             <button class="act" data-a="rdel" title="Delete routine">🗑</button></div>
           ${cells}
           <div class="r-score"><b>${counted ? `${doneWeek}/${counted}` : '–'}</b><small title="All time">✓${all.done} ✗${all.missed}</small></div>
@@ -81,7 +97,7 @@ $('routineForm').addEventListener('submit', e => {
 });
 
 // tick a day / delete a routine
-$('routineGrid').addEventListener('click', e => {
+$('routineGrid').addEventListener('click', async e => {
     const row = e.target.closest('li.routine'); if (!row) return;
     const r = state.routines.find(x => x.id === row.dataset.id); if (!r) return;
     const dot = e.target.closest('.r-dot');
@@ -91,7 +107,7 @@ $('routineGrid').addEventListener('click', e => {
         commit();
     }
     if (e.target.closest('[data-a=rdel]')) {
-        if (!confirm(`Delete "${r.title}" and its whole history?`)) return;
+        if (!await askConfirm('Its whole history and streak will be deleted too.', { title: `Delete "${r.title}"?`, ok: 'Delete', danger: true, from: e.target.closest('[data-a=rdel]') })) return;
         breakCard(row).then(() => { state.routines = state.routines.filter(x => x !== r); commit(); });
     }
 });

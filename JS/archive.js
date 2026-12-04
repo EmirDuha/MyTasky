@@ -1,7 +1,7 @@
 // ===== ARCHIVE =====
 // Completed tasks sent from the Tasks view live in state.archive (newest first).
-// Uses core.js (state, $, esc, commit, toast, renderers, matchesQuery, prioTag, subsTag),
-// categories.js (catColor) and effects.js (breakCard, breakAll).
+// Uses core.js (state, $, esc, commit, toast, renderers, matchesQuery, prioTag, subsTag, extrasTags),
+// categories.js (catColor), effects.js (breakCard, breakAll), files.js (deleteFilesOf) and modal.js (askConfirm).
 
 let archiveQuery = '';
 
@@ -47,6 +47,7 @@ function archiveCard(t) {
         <div class="meta">
           ${subsTag(t)}
           ${prioTag(t.prio)}
+          ${extrasTags(t)}
         </div>
       </div>
       <div class="actions">
@@ -57,7 +58,7 @@ function archiveCard(t) {
 }
 
 // restore / delete forever
-$('archiveList').addEventListener('click', e => {
+$('archiveList').addEventListener('click', async e => {
     const btn = e.target.closest('[data-a]'); if (!btn) return;
     const t = state.archive.find(x => x.id === btn.closest('[data-id]').dataset.id); if (!t) return;
     if (btn.dataset.a === 'restore') {
@@ -69,14 +70,15 @@ $('archiveList').addEventListener('click', e => {
         commit(); toast('Task restored to your list', false);
     }
     if (btn.dataset.a === 'purge') {
-        if (!confirm(`Delete "${t.title}" forever?`)) return;
-        breakCard(btn.closest('li.task')).then(() => { state.archive = state.archive.filter(x => x !== t); commit(); });
+        if (!await askConfirm(`"${t.title}" will be gone for good, with its files.`, { title: 'Delete forever?', ok: 'Delete', danger: true, from: btn })) return;
+        breakCard(btn.closest('li.task')).then(() => { state.archive = state.archive.filter(x => x !== t); commit(); deleteFilesOf([t]); });
     }
 });
 
-$('emptyArchive').addEventListener('click', () => {
-    if (!confirm(`Delete all ${state.archive.length} archived tasks forever? This can't be undone.`)) return;
-    breakAll(document.querySelectorAll('#archiveList li.task')).then(() => { state.archive = []; commit(); });
+$('emptyArchive').addEventListener('click', async () => {
+    if (!await askConfirm(`All ${state.archive.length} archived tasks will be deleted for good. This can't be undone.`,
+        { title: 'Empty the archive?', ok: 'Delete all', danger: true, from: $('emptyArchive') })) return;
+    breakAll(document.querySelectorAll('#archiveList li.task')).then(() => { const gone = state.archive; state.archive = []; commit(); deleteFilesOf(gone); });
 });
 
 $('archiveSearch').addEventListener('input', e => { archiveQuery = e.target.value.trim(); renderArchive(); });

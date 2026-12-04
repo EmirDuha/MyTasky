@@ -78,3 +78,55 @@ function breakCard(el) {
 function breakAll(els, stagger = 90) {
     return Promise.all([...els].map((el, i) => wait(i * stagger).then(() => breakCard(el))));
 }
+
+// ===== POP-UP DIALOGS =====
+// popOpen(dialog, button): the dialog grows out of the button that opened it (button is optional).
+// popClose(dialog): it shrinks back into that button, then closes.
+// Esc goes through popClose too, so every way of closing looks the same.
+
+// where the dialog grows from: its button — or, if there is none (or it was redrawn away), a gentle zoom
+function popTransform(dlg) {
+    if (!dlg._from || !dlg._from.isConnected) return 'scale(.92)';
+    const d = dlg.getBoundingClientRect(), b = dlg._from.getBoundingClientRect();
+    const dx = (b.left + b.width / 2) - (d.left + d.width / 2);
+    const dy = (b.top + b.height / 2) - (d.top + d.height / 2);
+    return `translate(${dx}px,${dy}px) scale(${Math.max(b.width / d.width, 0.04)})`;
+}
+
+function popOpen(dlg, from) {
+    dlg._from = from;
+    dlg.showModal();
+    if (reduceMotion) return;
+    if (!dlg._popReady) {          // Esc: animate instead of closing at once
+        dlg._popReady = true;
+        dlg.addEventListener('cancel', e => { e.preventDefault(); popClose(dlg); });
+    }
+    dlg.animate([
+        { transform: popTransform(dlg), opacity: 0 },
+        { opacity: 1, offset: 0.35 },
+        { transform: 'scale(1.012)', offset: 0.75 },   // tiny overshoot, then settle
+        { transform: 'none', opacity: 1 }
+    ], { duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    dlg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, pseudoElement: '::backdrop' });
+}
+
+function popClose(dlg) {
+    if (!dlg.open || dlg._closing) return;
+    if (reduceMotion) return dlg.close();
+    dlg._closing = true;
+    dlg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, pseudoElement: '::backdrop', fill: 'forwards' });
+    const shrink = dlg.animate([
+        { transform: 'none', opacity: 1 },
+        { opacity: 1, offset: 0.6 },
+        { transform: popTransform(dlg), opacity: 0 }
+    ], { duration: 240, easing: 'cubic-bezier(.4,0,.8,.4)', fill: 'forwards' });
+    // close when the animation ends — or after its time is up, if the browser is slow to report it
+    // (a heavy PDF preview can delay that report)
+    // (if a new dialog cancels this animation, its promise rejects — that's fine, ignore it)
+    Promise.race([shrink.finished.catch(() => { }), wait(280)]).then(() => {
+        if (!dlg._closing) return;
+        dlg.close();
+        dlg.getAnimations({ subtree: true }).forEach(a => a.cancel()); // incl. the ::backdrop fade
+        dlg._closing = false;
+    });
+}

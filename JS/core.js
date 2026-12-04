@@ -49,14 +49,21 @@ function dateKey(d = new Date()) {
 }
 function mondayIndex(d) { return (d.getDay() + 6) % 7; } // Mon = 0 ... Sun = 6
 
-// search a task by its own title and its subtasks' titles (q is lower-case)
-function matchesQuery(t, q) { return !q || [t, ...(t.subs || [])].some(x => x.title.toLowerCase().includes(q)); }
+// search a task by its title, its subtasks' titles and its note (q is lower-case)
+function matchesQuery(t, q) {
+    return !q || [t, ...(t.subs || [])].some(x => x.title.toLowerCase().includes(q)) || (t.note || '').toLowerCase().includes(q);
+}
 
 // shared bits of card markup
 function prioTag(prio) { return PRIO[prio] ? `<span class="tag prio prio-${prio}">${PRIO[prio]}</span>` : ''; }
 function subsTag(t) {
     const subs = t.subs || [];
     return subs.length ? `<span class="tag">☑ ${subs.filter(s => s.done).length}/${subs.length}</span>` : '';
+}
+// 📝 when the task has a note, 📎 n when it has attachments
+function extrasTags(t) {
+    const n = (t.files || []).length;
+    return (t.note ? '<span class="tag" title="Has a note">📝</span>' : '') + (n ? `<span class="tag" title="Attachments">📎 ${n}</span>` : '');
 }
 
 // double-click rename: Enter saves, Escape cancels, clicking away saves

@@ -70,10 +70,11 @@ $('swatches').addEventListener('click', e => {
     const b = e.target.closest('.swatch'); if (!b) return;
     pickedColor = +b.dataset.n; renderCatDialog();
 });
-$('catList').addEventListener('click', e => {
+$('catList').addEventListener('click', async e => {
     const b = e.target.closest('[data-del]'); if (!b) return;
     const c = b.dataset.del, n = state.tasks.filter(t => t.cat === c).length;
-    if (!confirm(`Delete "${c}"?` + (n ? ` Its ${n} tasks will move to ${DEFAULT_CAT}.` : ''))) return;
+    const text = n ? `Its ${n} tasks will move to ${DEFAULT_CAT}.` : 'No tasks use this category.';
+    if (!await askConfirm(text, { title: `Delete "${c}"?`, ok: 'Delete', danger: true, from: b })) return;
     [...state.tasks, ...state.archive].forEach(t => { if (t.cat === c) t.cat = DEFAULT_CAT; });
     delete state.catColors[c];
     if (catFilter === c) catFilter = 'All';
