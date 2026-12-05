@@ -1,7 +1,7 @@
 // ===== CATEGORIES =====
 // Category colors (palette lives in CSS), the category dropdown and the category dialog.
 
-const CATS = ['Casual', 'Project', 'Study', 'Erasmus', 'Game', 'Anime']; // starting categories (first run only)
+const CATS = ['Casual', 'Project', 'Study']; // starting categories (first run only)
 const DEFAULT_CAT = 'Casual'; // can't be deleted; tasks of deleted categories move here
 const PALETTE_SIZE = 20; // colors are defined in CSS as --cat-1 ... --cat-20
 

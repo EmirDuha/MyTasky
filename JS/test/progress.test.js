@@ -64,6 +64,7 @@ testArea(async ({ q, qa, shown, check, eq, sleep, dayKey, click, view, card, tas
     // a brand-new start: the example tasks (one of them already ticked) give nothing away
     reset();
     state = ensureLists({ dark: false, tasks: welcomeTasks() }); rewardQueue.length = 0; q('#rewardPop').textContent = ''; commit();
+    eq('first run: the starting categories are Casual, Project and Study', Object.keys(state.catColors), ['Casual', 'Project', 'Study']);
     check('first run: the example tasks earn no XP and no medal', totalXp() === 0 && !Object.keys(state.medals).length && !announced('medal'));
     click(card('Welcome to your task manager 🍊').querySelector('[data-a=toggle]'));
     check('...not even when you tick one yourself', totalXp() === 0 && !state.medals.first && task('Welcome to your task manager 🍊').pts == null);
