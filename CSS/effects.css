@@ -1,0 +1,18 @@
+/* ===== EFFECTS =====
+   Break-apart pieces, confetti, the progress card glow, and "Effects off" (js/core/effects.js). */
+
+/* delete effect: card breaks in two (effects.js) */
+.fx-layer{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
+.fx-piece{pointer-events:none;will-change:transform,opacity}
+/* celebration: confetti bits + the progress card glows for a moment */
+.confetti{position:fixed;left:0;top:0;pointer-events:none;will-change:transform,opacity;border-radius:2px}
+.confetti.round{border-radius:50%}
+.progress-card.party{animation:party .9s ease}
+@keyframes party{
+  30%{transform:scale(1.025);box-shadow:0 14px 40px rgba(255,122,26,.55),0 0 0 6px rgba(255,190,90,.35)}
+  100%{transform:none}
+}
+@media (prefers-reduced-motion:reduce){.progress-card.party{animation:none}}
+
+/* Settings → Effects off: everything stands still */
+body.no-fx *,body.no-fx *::before,body.no-fx *::after{animation:none!important;transition:none!important}

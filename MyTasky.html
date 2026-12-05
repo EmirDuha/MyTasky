@@ -9,12 +9,20 @@
     <link rel="icon" type="image/png" href="img/icon.png">
     <link rel="apple-touch-icon" href="img/icon.png">
     <meta name="theme-color" content="#ff7a1a">
-    <link rel="stylesheet" href="MyTasky.css">
+    <link rel="stylesheet" href="css/base.css">
+    <link rel="stylesheet" href="css/tasks.css">
+    <link rel="stylesheet" href="css/routines.css">
+    <link rel="stylesheet" href="css/stats.css">
+    <link rel="stylesheet" href="css/progress.css">
+    <link rel="stylesheet" href="css/effects.css">
+    <link rel="stylesheet" href="css/dialogs.css">
+    <link rel="stylesheet" href="css/tools.css">
+    <link rel="stylesheet" href="css/mobile.css"> 
 </head>
 
 <body>
 
-    <!-- red "not saving" warning / orange backup reminder (main.js) -->
+    <!-- not saving warning / orange backup reminder (backup.js) -->
     <div class="save-bar" id="saveBar" hidden>
         <span id="saveBarText"></span>
         <button type="button" id="saveBarBackup">Download backup</button>
@@ -58,7 +66,7 @@
             <button class="view-btn" data-view="archive"><img class="ico" src="img/archive.svg" alt=""> Archive <span class="badge" id="archiveBadge"></span></button>
         </nav>
 
-        <!-- ===== TASKS VIEW ===== -->
+        <!-- TASKS VIEW -->
         <section class="view on" data-view="tasks">
 
         <form class="add" id="addForm" autocomplete="off">
@@ -67,7 +75,7 @@
                 <button class="add-btn" type="submit">Add</button>
             </div>
             <div class="add-opts">
-                <!-- round color dots where the browser can style dropdowns; the emoji are the fallback elsewhere -->
+                
                 <select id="newPrio" title="Priority">
                     <button type="button"><selectedcontent></selectedcontent></button>
                     <option value="0"><i class="dot" style="--c:var(--prio-0)"></i>No Priority</option>
@@ -100,7 +108,7 @@
             <button class="link" id="archiveDone">Send to Archive</button>
         </div>
 
-        <!-- shown instead of the footer while selecting tasks -->
+        <!-- select mode footer -->
         <div class="bulk-bar" id="bulkBar" hidden>
             <button class="bulk-x" id="bulkCancel" title="Stop selecting (Esc)">✕</button>
             <div class="bulk-info">
@@ -119,7 +127,7 @@
 
         </section>
 
-        <!-- ===== ROUTINES VIEW ===== -->
+        <!-- ROUTINES VIEW -->
         <section class="view" data-view="routines">
             <form class="add" id="routineForm" autocomplete="off">
                 <div class="add-row">
@@ -137,7 +145,7 @@
             <div id="routineGrid"></div>
         </section>
 
-        <!-- ===== STATS VIEW ===== -->
+        <!-- STATS VIEW -->
         <section class="view" data-view="stats" id="statsView">
             <div class="stat-tiles">
                 <div class="stat-tile"><b id="statActive">0</b><span>Active</span></div>
@@ -154,7 +162,7 @@
                 <button class="progress-btn" id="progressBtn" title="Your level and medals">🏆 Progress</button>
             </div>
 
-            <!-- Progress: the tree, the level bar and the medals (progress.js) -->
+            <!-- Progress View (progress.js) -->
             <div id="progressPanel" hidden>
                 <div class="chart-card tree-card">
                     <h3 class="chart-title">Your orange tree</h3>
@@ -174,7 +182,7 @@
             <div class="stat-tip" id="statTip" hidden></div>
         </section>
 
-        <!-- ===== ARCHIVE VIEW ===== -->
+        <!-- ARCHIVE VIEW -->
         <section class="view" data-view="archive">
             <div class="toolbar">
                 <input class="search" id="archiveSearch" placeholder="🔍 Search archive...">
@@ -209,9 +217,16 @@
                     <input type="checkbox" class="switch" id="setSound">
                 </label>
                 <div class="set-row">
+                    <span class="set-text"><b>Master volume</b><small>Every sound, the timer alarm too</small></span>
+                    <div class="set-vol">
+                        <input type="range" id="setMasterVol" min="0" max="100" step="5" aria-label="Master volume">
+                        <output id="setMasterVolOut" for="setMasterVol">100%</output>
+                    </div>
+                </div>
+                <div class="set-row">
                     <span class="set-text"><b>Timer alarm volume</b><small>The alarm rings even when sound effects are off</small></span>
                     <div class="set-vol">
-                        <input type="range" id="setAlarmVol" min="0" max="100" step="5" aria-label="Timer alarm volume">
+                        <input type="range" id="setAlarmVol" min="0" max="200" step="5" aria-label="Timer alarm volume">
                         <output id="setAlarmVolOut" for="setAlarmVol">100%</output>
                         <button type="button" class="set-btn" id="setAlarmTest" title="Play the alarm">▶ Test</button>
                     </div>
@@ -243,7 +258,7 @@
         </div>
     </dialog>
 
-    <!-- category dialog -->
+    <!-- category dialog (categories.js) -->
     <dialog id="catDialog" class="cat-dialog">
         <form id="catForm" class="cat-box" autocomplete="off">
             <div class="cat-head">
@@ -259,7 +274,7 @@
         </form>
     </dialog>
 
-    <!-- calendar dialog -->
+    <!-- calendar dialog (calendar.js) -->
     <dialog id="calDialog" class="cal-dialog">
         <div class="cal-box">
             <div class="cal-head">
@@ -345,7 +360,7 @@
         </div>
     </dialog>
 
-    <!-- scratchpad dialog -->
+    <!-- scratchpad dialog (paint.js) -->
     <dialog id="paintDialog" class="paint-dialog">
         <div class="paint-box">
             <div class="paint-bar" id="paintBar">
@@ -377,7 +392,7 @@
         </div>
     </dialog>
 
-    <!-- file preview dialog -->
+    <!-- file preview dialog (files.js) -->
     <dialog id="fileDialog" class="file-dialog">
         <div class="file-box">
             <div class="file-head">
@@ -403,19 +418,22 @@
         </div>
     </dialog>
 
-    <!-- the app's code, one folder at a time. Within a folder (and between folders) the order still matters
-         a little: a file may use what the ones above it made. The first full draw waits until all are loaded.
-         js/core      app basics: state & saving, effects, pop-ups, sounds, settings, start-up -->
+    <!-- SCRIPTS -->
+
+    <!-- js/core: state & saving, effects, pop-ups, sounds, backup, settings, start-up -->
     <script src="js/core/effects.js"></script>
     <script src="js/core/core.js"></script>
     <script src="js/core/modal.js"></script>
     <script src="js/core/sounds.js"></script>
+    <script src="js/core/backup.js"></script>
     <script src="js/core/settings.js"></script>
     <script src="js/core/main.js"></script>
-    <!-- js/tasks: the task list, select mode, categories, attachments, archive -->
+    <!-- js/tasks: attachments, categories, card drawing, the list, tick/delete/archive/undo, select mode, archive -->
     <script src="js/tasks/files.js"></script>
     <script src="js/tasks/categories.js"></script>
+    <script src="js/tasks/cards.js"></script>
     <script src="js/tasks/tasks.js"></script>
+    <script src="js/tasks/actions.js"></script>
     <script src="js/tasks/bulk.js"></script>
     <script src="js/tasks/archive.js"></script>
     <!-- js/routines: daily routines -->
@@ -427,8 +445,10 @@
     <!-- js/tools: calendar, scratchpad, stopwatch & timer -->
     <script src="js/tools/calendar.js"></script>
     <script src="js/tools/paint.js"></script>
+    <script src="js/tools/dial.js"></script>
+    <script src="js/tools/alarms.js"></script>
     <script src="js/tools/timer.js"></script>
-    <!-- js/tests: the in-browser test run (open the page with ?test) -->
+    <!-- js/test: the in-browser test run (open the page with ?test); -->
     <script src="js/test/tests.js"></script>
 
 </body>

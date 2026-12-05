@@ -2,7 +2,7 @@
 // PNG / JPG / PDF attachments on tasks.
 // The file itself is stored in IndexedDB (room for large files); the task only keeps
 // a small description: t.files = [{ id, name, type, size }].
-// Uses core.js (state, $, KEY, uid, commit), effects.js (popOpen, popClose) and modal.js (askConfirm, showNotice).
+// Uses core.js (state, $, KEY, uid, commit, downloadFile), effects.js (popOpen, wireDialog) and modal.js (askConfirm, showNotice).
 
 const FILE_DB = 'MyTasky.files', FILE_STORE = 'files';
 const FILE_TYPES = ['image/png', 'image/jpeg', 'application/pdf'];
@@ -39,7 +39,7 @@ function isAllowed(f) { return FILE_TYPES.includes(f.type) || /\.(png|jpe?g|pdf)
 
 function pickFiles(t, from) {
     const input = document.createElement('input');
-    input.type = 'file'; input.multiple = true; input.accept = '.png,.jpg,.jpeg,.pdf';
+    input.type = 'file'; input.name = 'attach'; input.multiple = true; input.accept = '.png,.jpg,.jpeg,.pdf';
     input.onchange = () => addFiles(t, [...input.files], from);
     input.click();
 }
@@ -88,11 +88,8 @@ async function openFile(f, from) {
         : `<img src="${previewUrl}" alt="${esc(f.name)}">`;
     popOpen($('fileDialog'), from);
 }
-$('fileDownload').addEventListener('click', () => {
-    const a = document.createElement('a'); a.href = previewUrl; a.download = previewFile.name; a.click();
-});
-$('fileClose').addEventListener('click', () => popClose($('fileDialog')));
-$('fileDialog').addEventListener('click', e => { if (e.target === $('fileDialog')) popClose($('fileDialog')); }); // backdrop
+$('fileDownload').addEventListener('click', () => downloadFile(previewUrl, previewFile.name));
+wireDialog($('fileDialog'), { closeBtn: $('fileClose') });
 // the browser reports "closed" a moment later — if a new file has been opened by then, keep it
 $('fileDialog').addEventListener('close', () => { if (!$('fileDialog').open) clearPreview(); });
 

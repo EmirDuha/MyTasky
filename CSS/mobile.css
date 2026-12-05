@@ -1,0 +1,24 @@
+/* ===== MOBILE =====
+   Narrow screens. Loaded last, so these win over the rules above. */
+
+@media (max-width:520px){ .actions,li.sub .act,.r-name .act{opacity:1} .r-row{grid-template-columns:minmax(0,1fr) repeat(7,30px) 50px;gap:2px} .r-dot{width:22px;height:22px} h1{font-size:22px} }
+/* small phones (≈ 360–430 px): nothing may stick out of the screen */
+@media (max-width:430px){
+  .wrap{padding:24px 14px 80px}
+  header{flex-wrap:wrap;row-gap:12px}
+  .head-actions{margin-left:auto;gap:6px}
+  .icon-btn{width:34px;height:34px;font-size:15px;border-radius:10px}
+  .logo{width:44px;height:44px}
+  .views{gap:6px}
+  .view-btn{flex-direction:column;gap:2px;padding:8px 2px;font-size:11.5px;min-width:0}
+  .view-btn .badge{position:absolute;transform:translate(16px,-6px)}
+  .view-btn{position:relative}
+  .tab{padding:6px 8px;font-size:13px}
+  .add-btn{padding:0 14px}
+  /* routines: the name gets its own line above the week, so it never shrinks to nothing */
+  .r-row{grid-template-columns:repeat(7,minmax(0,1fr)) 46px;row-gap:6px}
+  .r-name{grid-column:1 / -1}
+  .r-head > span:first-child{display:none}
+  .r-dot{justify-self:center}
+}
+@media (max-width:340px){ .tab{padding:6px 6px;font-size:12px} }

@@ -11,12 +11,7 @@ let statsScope = 'active';
 let statsMode = 'charts';   // 'charts' or 'progress' (the 🏆 button on the right: level & medals, see progress.js)
 
 // priority slices in a fixed order, colored like the priority tags
-const PRIO_SLICES = [
-    { key: 3, label: PRIO[3], color: 'var(--prio-3)' },
-    { key: 2, label: PRIO[2], color: 'var(--prio-2)' },
-    { key: 1, label: PRIO[1], color: 'var(--prio-1)' },
-    { key: 0, label: 'No priority', color: 'var(--prio-0)' }
-];
+const PRIO_SLICES = [3, 2, 1, 0].map(p => ({ key: p, label: PRIO[p], color: `var(--prio-${p})` }));
 
 function statsTasks() {
     const open = state.tasks.filter(t => !t.done);
@@ -50,7 +45,7 @@ function renderStats() {
 
 // ----- one card: donut + legend -----
 function chartCard(title, slices, total) {
-    if (!total) return `<h3 class="chart-title">${title}</h3><div class="empty chart-empty"><div><img class="empty-ico" src="img/stats.svg" alt=""></div>No tasks here yet.</div>`;
+    if (!total) return `<h3 class="chart-title">${title}</h3>` + emptyState('stats.svg', 'No tasks here yet.', 'chart-empty');
     return `<h3 class="chart-title">${title}</h3>
       <p class="chart-hint">Click a slice to see those tasks</p>
       <div class="chart-body">
@@ -144,7 +139,7 @@ const HM_WEEKS = 26;
 function renderHeatmap() {
     const box = $('statHeat'), rs = state.routines;
     if (!rs.length) {
-        box.innerHTML = `<h3 class="chart-title">Routine activity</h3><div class="empty chart-empty"><div><img class="empty-ico" src="img/routine.svg" alt=""></div>Add routines to see your activity here.</div>`;
+        box.innerHTML = `<h3 class="chart-title">Routine activity</h3>` + emptyState('routine.svg', 'Add routines to see your activity here.', 'chart-empty');
         return;
     }
     const today = dateKey(), start = new Date(); start.setHours(0, 0, 0, 0);
@@ -154,7 +149,7 @@ function renderHeatmap() {
     for (let w = 0; w < HM_WEEKS; w++) {
         const weekStart = new Date(start); weekStart.setDate(start.getDate() + w * 7);
         const m = weekStart.getMonth();
-        months += `<span>${m !== lastMonth ? weekStart.toLocaleDateString('en-US', { month: 'short' }) : ''}</span>`;
+        months += `<span>${m !== lastMonth ? fmtDate(weekStart, { month: 'short' }) : ''}</span>`;
         lastMonth = m;
         for (let d = 0; d < 7; d++) {
             const day = new Date(weekStart); day.setDate(weekStart.getDate() + d);
@@ -187,7 +182,7 @@ function renderHeatmap() {
 $('statHeat').addEventListener('mousemove', e => {
     const c = e.target.closest('.hm-cell[data-day]');
     if (!c) return hideStatTip();
-    const date = new Date(c.dataset.day + 'T00:00').toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' });
+    const date = fmtDate(c.dataset.day, { weekday: 'short', day: 'numeric', month: 'short' });
     showStatTip(`<b>${date}</b><span>${c.classList.contains('none') ? 'no routines yet' : `${c.dataset.done}/${c.dataset.of} routines`}</span>`, e);
 });
 $('statHeat').addEventListener('mouseleave', hideStatTip);

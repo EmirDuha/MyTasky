@@ -51,14 +51,14 @@ function streaks(r) {
 
 function renderRoutines() {
     const today = dateKey(), days = weekDays(weekOffset), keys = days.map(d => dateKey(d));
-    const fmt = d => d.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
+    const fmt = d => fmtDate(d, { day: 'numeric', month: 'short' });
 
     $('routineBadge').textContent = state.routines.filter(r => dayState(r, today, today) === 'open').length || '';
     $('weekLabel').textContent = `${fmt(days[0])} – ${fmt(days[6])}` + (weekOffset === 0 ? ' · This week' : '');
     $('weekNext').disabled = weekOffset >= 0;
 
     if (!state.routines.length) {
-        $('routineGrid').innerHTML = `<div class="empty"><div><img class="empty-ico" src="img/routine.svg" alt=""></div>No routines yet. Add something you want to do every day!</div>`;
+        $('routineGrid').innerHTML = emptyState('routine.svg', 'No routines yet. Add something you want to do every day!');
         return;
     }
 
@@ -126,8 +126,6 @@ $('routineGrid').addEventListener('dblclick', e => {
 $('weekPrev').addEventListener('click', () => { weekOffset--; renderRoutines(); });
 $('weekNext').addEventListener('click', () => { if (weekOffset < 0) { weekOffset++; renderRoutines(); } });
 
-// if the app stays open past midnight, move "today" along
-let shownDay = dateKey();
-setInterval(() => { if (dateKey() !== shownDay) { shownDay = dateKey(); renderRoutines(); } }, 60000);
+// (if the app stays open past midnight, main.js redraws everything for the new day)
 
 renderers.push(renderRoutines);          // first drawn with everything else when the app starts (main.js)

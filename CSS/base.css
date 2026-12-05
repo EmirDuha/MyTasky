@@ -1,0 +1,162 @@
+/* ===== BASE =====
+   Colors and sizes for both themes, the page frame, the header, the view buttons,
+   the footer, the toast and the backup bar. Loaded first: everything else builds on these variables. */
+
+:root{
+  --bg:#fff7f0;
+  --card:#ffffff;
+  --orange:#ff7a1a;
+  --orange-dark:#e8620a;
+  --orange-soft:#ffe6d2;
+  --orange-softer:#fff1e5;
+  --text:#3b2a1f;
+  --muted:#a08877;
+  --line:#f6dfcc;
+  --radius:16px;
+  --shadow-card:0 2px 8px rgba(180,90,20,.06);        /* the soft shadow under cards and tiles */
+  --shadow-orange:rgba(255,122,26,.3);                /* orange glow under the logo, level badge, buttons */
+  --orange-fill:linear-gradient(135deg,#ffa149,var(--orange));   /* level badge, level circle, Progress button */
+
+  /* reds: alarms, missed days, the red end of Emergency; and delete / reset / late warnings */
+  --red:#e63946;
+  --red-text:#c1121f;      /* red words: alarm toggle, alarm errors */
+  --danger:#d63c1c;        /* delete & reset buttons, late counts */
+  --danger-soft:#ffe0d9;   /* soft red behind warnings */
+
+  /* priority fills (tags, the selected filter tab): yellow → orange → red */
+  --grad-1:linear-gradient(90deg,#ffe48a,#ffc93c);
+  --grad-2:linear-gradient(90deg,#ffb04a,#ff7a1a);
+  --grad-3:linear-gradient(90deg,#ff7a45,var(--red));
+
+  /* category palette: new categories get the first unused color */
+  --cat-1:#ff7a1a;  --cat-2:#2a9d8f;  --cat-3:#4361ee;  --cat-4:#e63946;
+  --cat-5:#9b5de5;  --cat-6:#52b788;  --cat-7:#f15bb5;  --cat-8:#ffbe0b;
+  --cat-9:#00bbf9;  --cat-10:#8d6e63; --cat-11:#6a4c93; --cat-12:#06d6a0;
+  --cat-13:#1d3557; --cat-14:#b5e48c; --cat-15:#a8dadc; --cat-16:#6c757d;
+  --cat-17:#800f2f; --cat-18:#004b23; --cat-19:#cdb4db; --cat-20:#577590;
+
+  /* priority colors for charts: an ordered scale, so they step in lightness too
+     (light yellow → brand orange → deep red), checked for color-blind separation */
+  --prio-3:#a31a33; --prio-2:#ff7a1a; --prio-1:#fbd36b; --prio-0:#4a8fd6;   /* No Priority: a calm blue — a gray slice looked like an empty chart */
+
+  /* countdown dial: each extra hour-turn is a lighter orange on top of the previous one */
+  --lap-1:#ff7a1a; --lap-2:#ff9447; --lap-3:#ffad6e; --lap-4:#ffc593; --lap-5:#ffdcb8;
+
+  /* routine heatmap: one hue, light → dark (more done = darker) */
+  --hm-0:#f6e6d8; --hm-1:#ffd2ad; --hm-2:#ffa766; --hm-3:#ff7a1a; --hm-4:#c4530a;
+}
+body.dark{
+  --bg:#1f1712;
+  --card:#2a1f18;
+  --orange-soft:#4a2e1b;
+  --orange-softer:#352419;
+  --text:#fbe9dc;
+  --muted:#b89a85;
+  --line:#43301f;
+  --red-text:#ff8a7a; --danger:#ff9b85; --danger-soft:#5a2418;
+  --prio-3:#d9384d; --prio-0:#5aa6ec;   /* chart colors re-stepped for the dark surface */
+  --hm-0:#3a2b21; --hm-1:#6b3a17; --hm-2:#a8531a; --hm-3:#ff7a1a; --hm-4:#ffb27a;   /* dark: more done = brighter */
+}
+*{box-sizing:border-box}
+/* anything flagged hidden stays hidden, even if its own style sets a display (e.g. display:flex) */
+[hidden]{display:none!important}
+body{
+  margin:0;min-height:100vh;
+  font-family:ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,sans-serif;
+  background:var(--bg);color:var(--text);
+  transition:background .25s,color .25s;
+}
+.wrap{max-width:640px;margin:0 auto;padding:40px 20px 80px}
+
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.brand{display:flex;align-items:center;gap:12px}
+/* the orange logo (img/logo.svg) — no tile behind it, so both of its oranges stay visible */
+.logo{
+  width:52px;height:52px;flex:none;display:block;
+  filter:drop-shadow(0 5px 10px var(--shadow-orange));
+  transition:transform .3s cubic-bezier(.3,1.6,.5,1);
+}
+.logo:hover{transform:rotate(-8deg) scale(1.06)}
+@media (prefers-reduced-motion:reduce){.logo{transition:none}}
+h1{margin:0;font-size:26px;letter-spacing:-.5px}
+.date{color:var(--muted);font-size:14px;margin-top:2px}
+.icon-btn{
+  border:none;background:var(--orange-softer);color:var(--orange-dark);
+  width:38px;height:38px;border-radius:12px;cursor:pointer;font-size:17px;
+  transition:transform .15s,background .15s;
+}
+.icon-btn:hover{transform:translateY(-1px);background:var(--orange-soft)}
+.icon-btn:disabled{opacity:.35;cursor:default;transform:none}
+.head-actions{display:flex;gap:8px}
+
+
+.empty{text-align:center;color:var(--muted);padding:50px 10px}
+.empty div{font-size:46px;margin-bottom:8px}
+/* our own drawn icons (img/*.svg) sized like the emoji next to them */
+.ico{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em}
+.empty-ico{width:56px;height:56px;display:inline-block;opacity:.9}
+/* footer pinned to the bottom of the window, same width as the content */
+.footer{
+  position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:5;
+  width:min(640px,100%);padding:22px 20px 16px;
+  display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);
+  background:linear-gradient(to top,var(--bg) 65%,transparent);
+}
+.link{border:none;background:none;color:var(--orange-dark);font:inherit;font-size:13px;cursor:pointer;padding:0}
+.link:hover{text-decoration:underline}
+
+.toast{
+  position:fixed;left:50%;bottom:64px;transform:translateX(-50%) translateY(140px);
+  background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;
+  display:flex;gap:12px;align-items:center;transition:transform .25s;z-index:10;
+}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.toast button{border:none;background:var(--orange);color:#fff;border-radius:8px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer}
+
+/* top views (Tasks / Archive) */
+.views{display:flex;gap:8px;margin-bottom:16px}
+.view-btn{
+  flex:1;display:flex;align-items:center;justify-content:center;gap:6px;
+  border:1.5px solid var(--line);background:var(--card);color:var(--muted);
+  font:inherit;font-size:14px;font-weight:700;padding:10px;border-radius:12px;cursor:pointer;
+  transition:border-color .15s,background .15s,color .15s;
+}
+.view-btn:hover{border-color:var(--orange-soft)}
+.view-btn.on{border-color:var(--orange);background:var(--orange-softer);color:var(--orange-dark)}
+.badge{font-size:11px;min-width:18px;padding:1px 6px;border-radius:99px;background:var(--orange);color:#fff}
+.badge:empty{display:none}
+.view{display:none}
+.view.on{display:block}
+
+
+/* sliding tab highlight (effects.js → slidingTabs) */
+.has-slider{position:relative}
+.tab-slider{
+  position:absolute;left:0;top:0;z-index:0;border-radius:9px;pointer-events:none;
+  transition:transform .34s cubic-bezier(.35,1.12,.5,1),width .34s cubic-bezier(.35,1.12,.5,1),height .34s ease,opacity .2s;
+}
+.tab-slider i{position:absolute;inset:0;border-radius:inherit;opacity:0;transition:opacity .3s}
+.tab-slider .l-plain{background:var(--card);box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.tab-slider .l-1{background:var(--grad-1)}
+.tab-slider .l-2{background:var(--grad-2)}
+.tab-slider .l-3{background:var(--grad-3)}
+.tab-slider[data-look="plain"] .l-plain,.tab-slider[data-look="1"] .l-1,
+.tab-slider[data-look="2"] .l-2,.tab-slider[data-look="3"] .l-3{opacity:1}
+.has-slider > .tab{position:relative;z-index:1;transition:color .25s}
+.tabs.has-slider > .tab.on{background:transparent;box-shadow:none}
+/* Tasks / Routines / Stats / Archive: an orange outline glides on top of the buttons */
+.tab-slider.over{z-index:2;border-radius:12px;border:1.5px solid var(--orange);background:rgba(255,122,26,.08)}
+.tab-slider.over i{display:none}
+.views.has-slider .view-btn.on{border-color:var(--line);background:var(--card)}
+.view-btn{transition:border-color .15s,background .15s,color .25s}
+
+
+/* top bar: backup reminder (orange) / not-saving warning (red) */
+.save-bar{
+  position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 12px;
+  padding:9px 16px;font-size:13.5px;background:var(--orange-soft);color:var(--text);box-shadow:0 2px 10px rgba(180,90,20,.12);
+}
+.save-bar.danger{background:var(--red);color:#fff}
+.save-bar button{border:none;border-radius:9px;padding:5px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;background:var(--orange);color:#fff}
+.save-bar.danger button{background:#fff;color:#c1121f}
+.save-bar .later{background:transparent;color:var(--orange-dark);font-weight:600}

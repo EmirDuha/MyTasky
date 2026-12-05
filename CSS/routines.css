@@ -1,0 +1,45 @@
+/* ===== ROUTINES =====
+   The weekly attendance grid (js/routines/routines.js). */
+
+/* routines: weekly attendance grid */
+.week-nav{display:flex;align-items:center;justify-content:space-between;margin:2px 0 14px}
+#weekLabel{font-weight:700;font-size:14px}
+.r-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(7,38px) 58px;align-items:center;gap:4px}
+.r-head{padding:0 14px 8px;color:var(--muted)}
+.r-day{display:flex;flex-direction:column;align-items:center;padding:4px 0;border-radius:10px;border:1.5px solid transparent;line-height:1.25}
+.r-day b{font-size:12px}
+.r-day small{font-size:10.5px}
+.r-day.today{border-color:var(--orange);color:var(--orange-dark);background:var(--orange-softer)}
+.r-list{gap:8px}
+li.routine{background:var(--card);border-radius:14px;padding:10px 14px;box-shadow:var(--shadow-card);animation:pop .25s ease}
+.r-name{display:flex;align-items:center;gap:2px;min-width:0}
+.r-name .title{flex:1;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r-name .act{opacity:0}
+/* streak sits right next to the delete button, whatever the title length */
+.streak{flex:none;display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-size:12px;font-weight:700;color:var(--orange-dark);white-space:nowrap}
+.flame{display:inline-block;font-style:normal;transform-origin:50% 90%;animation:flicker 1.6s ease-in-out infinite}
+li.routine:nth-child(2n) .flame{animation-delay:-.5s}
+li.routine:nth-child(3n) .flame{animation-delay:-1.1s}
+@keyframes flicker{
+  0%,100%{transform:rotate(-6deg) scale(1)}
+  25%{transform:rotate(4deg) scale(1.06,.95)}
+  50%{transform:rotate(-3deg) scale(.96,1.06)}
+  75%{transform:rotate(6deg) scale(1.04,.98)}
+}
+@media (prefers-reduced-motion:reduce){.flame{animation:none}}
+li.routine:hover .r-name .act{opacity:1}
+.r-dot{
+  justify-self:center;width:26px;height:26px;border-radius:50%;border:2px solid var(--line);
+  background:transparent;color:#fff;font-size:12px;font-weight:700;cursor:pointer;
+  display:grid;place-items:center;padding:0;transition:transform .12s;
+}
+.r-dot:not(:disabled):hover{transform:scale(1.12)}
+.r-dot.done{background:linear-gradient(135deg,#6bd892,#2fb463);border-color:transparent}
+.r-dot.missed{background:linear-gradient(135deg,#ff8a7a,var(--red));border-color:transparent}
+.r-dot.open{border-color:var(--orange)}
+.r-dot.marked{background:linear-gradient(135deg,#ffb04a,#ff7a1a);border-color:transparent;box-shadow:0 0 0 4px var(--orange-soft)}
+.r-dot:disabled{cursor:default}
+.r-dot.none{width:12px;height:12px;border-style:dashed;opacity:.5;cursor:default}
+.r-score{display:flex;flex-direction:column;align-items:flex-end;font-size:12px;line-height:1.3}
+.r-score b{font-size:15px}
+.r-score small{font-size:10.5px;color:var(--muted);white-space:nowrap}

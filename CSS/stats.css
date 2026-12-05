@@ -1,0 +1,60 @@
+/* ===== STATS =====
+   Number tiles, donut charts, the routine heatmap and the hover tip (js/progress/stats.js). */
+
+/* stats view (stats.js) */
+#statsView{position:relative}
+.stat-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.stat-tile{background:var(--card);border-radius:14px;padding:12px 14px;box-shadow:var(--shadow-card);display:flex;flex-direction:column}
+.stat-tile b{font-size:24px;line-height:1.2}
+.stat-tile span{font-size:12.5px;color:var(--muted)}
+.stat-tile.late b{color:var(--danger)}
+body.dark .stat-tile.late b{color:#ff8a7a}
+.tabs.scope{display:inline-flex;margin-bottom:14px}
+.chart-card{background:var(--card);border-radius:var(--radius);padding:16px 18px;margin-bottom:12px;box-shadow:var(--shadow-card)}
+.chart-title{margin:0 0 10px;font-size:14px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.chart-body{display:flex;align-items:center;gap:24px}
+.donut-wrap{position:relative;flex:none;width:180px;height:180px}
+.donut{width:100%;height:100%;overflow:visible}
+.slice{fill:var(--c);stroke:var(--card);stroke-width:2;stroke-linejoin:round;cursor:default;transition:transform .15s,opacity .15s}
+.chart-card.hovering .slice{opacity:.45}
+.chart-card.hovering .slice.hot{opacity:1;transform:translate(var(--dx),var(--dy))}
+.donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.donut-center b{font-size:26px;line-height:1.1}
+.donut-center small{font-size:12px;color:var(--muted)}
+.legend{flex:1;min-width:0;gap:2px}
+.legend-row{display:grid;grid-template-columns:12px minmax(0,1fr) auto 42px 10px;cursor:pointer;align-items:center;gap:8px;padding:5px 8px;border-radius:9px;font-size:14px;transition:background .15s,opacity .15s}
+.chart-card.hovering .legend-row{opacity:.55}
+.chart-card.hovering .legend-row.hot{opacity:1;background:var(--orange-softer)}
+.swatch{width:12px;height:12px;border-radius:50%;background:var(--c);display:inline-block}
+.legend-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.legend-count{text-align:right}
+.legend-pct{text-align:right;color:var(--muted);font-size:12.5px}
+.chart-empty{padding:24px 10px}
+.chart-hint{margin:-6px 0 12px;font-size:12.5px;color:var(--muted)}
+.slice{cursor:pointer}
+.legend-go{color:var(--muted);opacity:0;transition:opacity .15s}
+.legend-row.hot .legend-go{opacity:1;color:var(--orange-dark)}
+
+/* routine heatmap */
+.hm-scroll{overflow-x:auto;padding-bottom:4px}
+.hm{display:flex;gap:6px;width:max-content}
+.hm-days{display:grid;grid-template-rows:16px repeat(7,12px);gap:3px;font-size:10.5px;color:var(--muted);line-height:12px}
+.hm-days::before{content:""}
+.hm-months{display:grid;grid-auto-flow:column;grid-auto-columns:12px;gap:3px;height:16px;font-size:10.5px;color:var(--muted)}
+.hm-months span{white-space:nowrap;overflow:visible}
+.hm-grid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,12px);grid-auto-columns:12px;gap:3px;margin-top:3px}
+.hm-cell{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--hm-0)}
+.hm-cell.l1{background:var(--hm-1)} .hm-cell.l2{background:var(--hm-2)}
+.hm-cell.l3{background:var(--hm-3)} .hm-cell.l4{background:var(--hm-4)}
+.hm-cell.none{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.hm-cell.future{visibility:hidden}
+.hm-cell.today{box-shadow:0 0 0 1.5px var(--text)}
+.hm-grid .hm-cell[data-day]:hover{box-shadow:0 0 0 1.5px var(--orange-dark)}
+.hm-legend{display:flex;align-items:center;justify-content:flex-end;gap:3px;margin-top:8px;font-size:11px;color:var(--muted)}
+.hm-legend .hm-cell{margin:0 1px}
+.stat-tip{
+  position:absolute;z-index:5;pointer-events:none;display:flex;align-items:center;gap:6px;white-space:nowrap;
+  padding:7px 10px;border-radius:10px;font-size:12.5px;background:var(--text);color:var(--bg);box-shadow:0 8px 20px rgba(0,0,0,.18);
+}
+.stat-tip span{opacity:.75}
+@media (max-width:520px){ .chart-body{flex-direction:column;align-items:stretch} .donut-wrap{margin:0 auto} }

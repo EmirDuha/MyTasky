@@ -1,16 +1,14 @@
 // ===== ARCHIVE =====
 // Completed tasks sent from the Tasks view live in state.archive (newest first).
-// Uses core.js (state, $, esc, commit, toast, renderers, matchesQuery, prioTag, subsTag, extrasTags),
-// categories.js (catColor), effects.js (breakCard, breakAll), files.js (deleteFilesOf) and modal.js (askConfirm).
+// Uses core.js (state, $, commit, toast, renderers, emptyState, daysBetween, fmtDate), cards.js (archiveCard,
+// matchesQuery), actions.js (setDone), effects.js (breakCard, breakAll), files.js (deleteFilesOf), modal.js (askConfirm)
+// and progress.js (bankTasks).
 
 let archiveQuery = '';
 
 function dayLabel(ts) {
-    const d = new Date(ts), today = new Date();
-    const days = Math.round((new Date(today.toDateString()) - new Date(d.toDateString())) / 86400000);
-    if (days === 0) return 'Today';
-    if (days === 1) return 'Yesterday';
-    return d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' });
+    const days = daysBetween(new Date(ts), new Date());
+    return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : fmtDate(ts, { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 function renderArchive() {
@@ -23,7 +21,7 @@ function renderArchive() {
     const items = all.filter(t => matchesQuery(t, q));
     const list = $('archiveList');
     if (!items.length) {
-        list.innerHTML = `<div class="empty"><div><img class="empty-ico" src="img/archive.svg" alt=""></div>${q ? 'Nothing in the archive matches your search.' : 'Archive is empty. Completed tasks you send here will show up.'}</div>`;
+        list.innerHTML = emptyState('archive.svg', q ? 'Nothing in the archive matches your search.' : 'Archive is empty. Completed tasks you send here will show up.');
         return;
     }
 
@@ -40,23 +38,6 @@ function renderArchive() {
       <ul class="arch-list">${g.items.map(archiveCard).join('')}</ul>`).join('');
 }
 
-function archiveCard(t) {
-    return `<li class="task arch" data-id="${t.id}" style="--c:${catColor(t.cat)}">
-      <div class="body">
-        <div class="title">${esc(t.title)}</div>
-        <div class="meta">
-          ${subsTag(t)}
-          ${prioTag(t.prio)}
-          ${extrasTags(t)}
-        </div>
-      </div>
-      <div class="actions">
-        <button class="restore-btn" data-a="restore" title="Back to tasks">↺ Restore</button>
-        <button class="act" data-a="purge" title="Delete forever">🗑</button>
-      </div>
-    </li>`;
-}
-
 // restore / delete forever
 $('archiveList').addEventListener('click', async e => {
     const btn = e.target.closest('[data-a]'); if (!btn) return;
@@ -65,8 +46,7 @@ $('archiveList').addEventListener('click', async e => {
         sfx('restore');
         state.archive = state.archive.filter(x => x !== t);
         delete t.archivedAt;
-        t.done = false; // comes back as an active task
-        (t.subs || []).forEach(s => s.done = false);
+        setDone(t, false);              // comes back as an active task
         state.tasks.unshift(t);
         commit(); toast('Task restored to your list', false);
     }

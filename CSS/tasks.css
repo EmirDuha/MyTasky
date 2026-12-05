@@ -1,0 +1,245 @@
+/* ===== TASKS =====
+   The progress card, the add form, filters, task cards, subtasks, notes & attachments,
+   select mode and the archive (js/tasks/). */
+
+/* progress */
+.progress-card{
+  background:linear-gradient(135deg,#ff9a3c,var(--orange));
+  color:#fff;border-radius:var(--radius);padding:18px 20px;margin-bottom:18px;
+  box-shadow:0 10px 28px rgba(255,122,26,.28);
+}
+.progress-top{display:flex;justify-content:space-between;align-items:baseline}
+.progress-top b{font-size:15px}
+.progress-top span{font-size:13px;opacity:.9}
+.bar{height:9px;background:rgba(255,255,255,.3);border-radius:99px;margin-top:12px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:#fff;border-radius:99px;transition:width .4s}
+
+/* add form */
+.add{
+  background:var(--card);border-radius:var(--radius);padding:14px;
+  border:1.5px solid var(--line);margin-bottom:16px;
+}
+.add-row{display:flex;gap:8px}
+.add input[type=text]{
+  flex:1;border:none;outline:none;background:transparent;font:inherit;font-size:16px;
+  color:var(--text);padding:8px 6px;
+}
+.add input[type=text]{min-width:0}   /* may shrink, so the Add button never gets pushed out */
+.add input::placeholder{color:var(--muted)}
+.add-btn{
+  border:none;background:var(--orange);color:#fff;font:inherit;font-weight:700;
+  padding:0 18px;border-radius:12px;cursor:pointer;transition:background .15s;
+}
+.add-btn:hover{background:var(--orange-dark)}
+.add-opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+.add-opts select,.add-opts input[type=date]{
+  border:1px solid var(--line);background:var(--orange-softer);color:var(--text);
+  font:inherit;font-size:13px;padding:6px 10px;border-radius:10px;outline:none;
+}
+#newCat{border-left:5px solid var(--c, var(--line))}
+/* dropdowns the browser lets us style (Chrome/Edge 135+): category options show their color dot,
+   and both dropdowns open as a soft card. Older browsers keep their usual dropdown. */
+@supports (appearance:base-select){
+  .add-opts select,.add-opts select::picker(select){appearance:base-select}
+  .add-opts select{display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-height:32px}
+  .add-opts select::picker-icon{content:'';width:8px;height:8px;margin-left:4px;
+    border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-2px) rotate(45deg);transition:transform .2s}
+  .add-opts select:open::picker-icon{transform:translateY(2px) rotate(-135deg)}
+  .add-opts select::picker(select){
+    border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);
+    padding:4px;margin-top:4px;box-shadow:0 12px 30px rgba(120,60,10,.18);
+  }
+  .add-opts option{display:flex;align-items:center;gap:8px;padding:7px 12px 7px 10px;border-radius:8px;font-size:13px;cursor:pointer}
+  .add-opts option::checkmark{display:none}
+  .add-opts option:hover,.add-opts option:focus-visible{background:var(--orange-softer);outline:none}
+  .add-opts option:checked{font-weight:700;color:var(--orange-dark)}
+  .add-opts select hr{border:none;border-top:1px dashed var(--line);margin:4px 6px}
+  .add-opts option .dot,.add-opts selectedcontent .dot{width:10px;height:10px;margin:0;flex:none;vertical-align:0}
+  .add-opts selectedcontent{display:inline-flex;align-items:center;gap:6px}
+  .add-opts .emo{display:none}       /* the dots replace the emoji */
+  #newCat{border-left:1px solid var(--line)}     /* the dot shows the color now, the side strip isn't needed */
+}
+/* the little calendar button inside date fields: our own icon in the theme's orange
+   (it replaces the browser's picture; the whole square stays clickable) */
+input[type=date]::-webkit-calendar-picker-indicator{
+  cursor:pointer;opacity:.85;width:15px;height:15px;padding:2px;border-radius:5px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff7a1a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='3'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E") center/15px no-repeat;
+  transition:opacity .15s,background-color .15s;
+}
+input[type=date]::-webkit-calendar-picker-indicator:hover{opacity:1;background-color:var(--orange-softer)}
+
+/* toolbar */
+.toolbar{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.tabs{display:flex;background:var(--orange-softer);border-radius:12px;padding:4px}
+.tab{
+  border:none;background:transparent;font:inherit;font-size:14px;color:var(--muted);
+  padding:6px 14px;border-radius:9px;cursor:pointer;font-weight:600;
+}
+.tab.on{background:var(--card);color:var(--orange-dark);box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.search{
+  flex:1;min-width:140px;border:1px solid var(--line);background:var(--card);color:var(--text);
+  font:inherit;font-size:14px;padding:8px 12px;border-radius:12px;outline:none;
+}
+.search:focus,.add:focus-within{border-color:var(--orange)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.chip{
+  border:1px solid var(--line);background:var(--card);color:var(--muted);
+  font:inherit;font-size:12.5px;padding:4px 11px;border-radius:99px;cursor:pointer;
+}
+.chip.on{background:var(--orange);border-color:var(--orange);color:#fff}
+
+/* list */
+ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+li.task{
+  background:var(--card);border-radius:14px;padding:12px 14px;
+  display:flex;align-items:center;gap:12px;border:1.5px solid transparent;
+  box-shadow:var(--shadow-card);
+  animation:pop .25s ease;cursor:grab;position:relative;
+}
+li.task:hover{border-color:var(--orange-soft)}
+li.task.dragging{opacity:.4}
+li.task.over{border-color:var(--orange)}
+li.task::before{
+  content:"";position:absolute;left:0;top:12px;bottom:12px;width:4px;border-radius:0 4px 4px 0;
+  background:var(--c,transparent);
+}
+@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+.check{
+  flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--orange);
+  background:transparent;cursor:pointer;display:grid;place-items:center;color:#fff;font-size:13px;
+  transition:background .15s,transform .15s;
+}
+.check:hover{transform:scale(1.08)}
+li.done .check{background:var(--orange)}
+.body{flex:1;min-width:0}
+.title{font-size:15.5px;word-break:break-word;outline:none;border-radius:6px}
+.title[contenteditable=true]{background:var(--orange-softer);padding:2px 6px;margin:-2px -6px}
+li.done .title{text-decoration:line-through;color:var(--muted)}
+.meta{display:flex;gap:6px;margin-top:5px;flex-wrap:wrap}
+.tag{font-size:11.5px;padding:2px 8px;border-radius:99px;background:var(--orange-softer);color:var(--orange-dark);font-weight:600}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:5px;vertical-align:1px}
+.chip.on .dot{box-shadow:0 0 0 1.5px #fff}
+/* priority tags: horizontal gradients yellow → orange → red */
+.tag.prio{border:none;text-shadow:0 1px 0 rgba(0,0,0,.08)}
+/* (the selected priority filter tab uses the same gradients) */
+.tag.prio-1,.tab.on[data-f="1"]{background:var(--grad-1);color:#7a4f00}
+.tag.prio-2,.tab.on[data-f="2"]{background:var(--grad-2);color:#fff}
+.tag.prio-3,.tab.on[data-f="3"]{background:var(--grad-3);color:#fff}
+li.done .tag.prio,li.task.arch .tag.prio{opacity:.55}
+.tag.late{background:var(--danger-soft);color:var(--danger)}
+.tag.today{background:var(--orange);color:#fff}
+body.dark .tag.late{color:#ffb3a1}
+.actions{display:flex;gap:2px;opacity:0;transition:opacity .15s}
+li.task:hover .actions{opacity:1}
+.act{border:none;background:transparent;cursor:pointer;font-size:15px;padding:4px 6px;border-radius:8px;color:var(--muted)}
+.act:hover{background:var(--orange-softer);color:var(--orange-dark)}
+
+
+/* subtask toggle (chevron) */
+.chev{
+  flex:none;width:28px;height:28px;border:none;border-radius:8px;background:transparent;
+  color:var(--muted);cursor:pointer;display:grid;place-items:center;
+  opacity:.35;transition:opacity .15s,background .15s;
+}
+li.task:hover .chev,.chev.has,.chev.open{opacity:1}
+.chev:hover{background:var(--orange-softer);color:var(--orange-dark)}
+.chev i{
+  width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;
+  transform:translateY(-2px) rotate(45deg);transition:transform .2s;
+}
+.chev.open i{transform:translateY(2px) rotate(-135deg)}
+
+/* subtasks panel: indented from the left, same right edge as the card */
+li.subs{
+  margin:-4px 0 0 28px;padding:8px 12px 8px 14px;
+  background:var(--orange-softer);border-radius:0 0 14px 14px;
+  border-left:3px solid var(--c,var(--line));animation:pop .2s ease;
+}
+.sub-list{gap:2px}
+li.sub{display:flex;align-items:center;gap:10px;padding:5px 4px;border-radius:8px}
+li.sub:hover{background:var(--card)}
+li.sub .title{flex:1;font-size:14px}
+li.sub .act{opacity:0;font-size:12px}
+li.sub:hover .act{opacity:1}
+.check.sm{width:18px;height:18px;font-size:10px}
+.sub-add input{
+  width:100%;border:none;outline:none;background:transparent;color:var(--text);
+  font:inherit;font-size:14px;padding:6px 4px 4px 32px;
+}
+.sub-add input::placeholder{color:var(--muted)}
+
+/* note + attachments at the bottom of the panel */
+.extras{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding:8px 4px 4px 32px;border-top:1px dashed var(--line)}
+.note-input{
+  width:100%;min-height:20px;padding:0;border:none;outline:none;resize:none;overflow:hidden;
+  background:transparent;color:var(--text);font:inherit;font-size:14px;line-height:1.45;
+}
+.note-input::placeholder{color:var(--muted)}
+.files{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.file-item{display:inline-flex;align-items:center;max-width:100%;padding:1px 2px 1px 8px;border-radius:10px;background:var(--card);border:1px solid var(--line)}
+.file-chip{
+  display:flex;align-items:center;gap:6px;max-width:230px;padding:4px 0;border:none;background:none;
+  color:var(--text);font:inherit;font-size:12.5px;cursor:pointer;
+}
+.file-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-chip small{color:var(--muted);white-space:nowrap}
+.file-chip:hover span{color:var(--orange-dark);text-decoration:underline}
+.file-item .act{font-size:11px;opacity:.6}
+.file-item .act:hover{opacity:1}
+.attach-btn{
+  padding:5px 10px;border-radius:10px;border:1px dashed var(--orange-soft);background:transparent;
+  color:var(--orange-dark);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;
+}
+.attach-btn:hover{background:var(--card);border-color:var(--orange)}
+
+/* select mode (several tasks at once) */
+#search{min-width:90px}   /* leaves room for the Select button on the same row */
+.select-btn{
+  border:1px solid var(--line);background:var(--card);color:var(--muted);font:inherit;font-size:13.5px;font-weight:600;
+  padding:8px 12px;border-radius:12px;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,border-color .15s;
+}
+.select-btn:hover{border-color:var(--orange-soft);color:var(--orange-dark)}
+.select-btn.on{background:var(--orange);border-color:var(--orange);color:#fff}
+li.task.picking{cursor:pointer;animation:none;user-select:none}
+li.task.picking:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+li.task.picking .check{border-radius:7px;background:transparent;transition:background .12s}
+li.task.picked{border-color:var(--orange);background:var(--orange-softer)}
+li.task.picked .check{background:var(--orange)}
+.bulk-bar{
+  position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;
+  width:min(620px,calc(100% - 24px));padding:8px 10px;border-radius:16px;
+  display:flex;align-items:center;gap:10px;
+  background:var(--card);border:1.5px solid var(--orange-soft);box-shadow:0 10px 30px rgba(180,90,20,.18);
+  animation:bulkIn .2s ease;
+}
+@keyframes bulkIn{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
+.bulk-x{border:none;background:var(--orange-softer);color:var(--orange-dark);width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:13px;flex:none}
+.bulk-x:hover{background:var(--orange-soft)}
+.bulk-info{display:flex;flex-direction:column;line-height:1.25;min-width:0;flex:1}
+.bulk-info b{font-size:13.5px;white-space:nowrap}
+.bulk-info .link{font-size:12px;align-self:flex-start}
+.bulk-acts{display:flex;gap:4px}
+.bulk-act{
+  border:none;background:transparent;color:var(--orange-dark);font:inherit;font-size:11px;font-weight:700;
+  display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 7px;border-radius:10px;cursor:pointer;min-width:44px;
+}
+.bulk-act span{font-size:16px;line-height:1.2}
+.bulk-act i{font-style:normal}
+.bulk-act:hover:not(:disabled){background:var(--orange-softer)}
+.bulk-act.danger{color:var(--danger)}
+.bulk-act:disabled{opacity:.35;cursor:default}
+body.selecting .toast{bottom:84px}
+@media (max-width:560px){ .bulk-act i{display:none} .bulk-act{min-width:34px;padding:6px} .bulk-bar{gap:6px} }
+
+/* archive */
+.arch-day{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:18px 4px 8px}
+.arch-day:first-child{margin-top:4px}
+li.task.arch{cursor:default;padding-left:18px}
+li.task.arch .title{color:var(--muted)}
+li.task.arch .actions{opacity:1;align-items:center}
+.restore-btn{
+  border:1px solid var(--orange-soft);background:var(--orange-softer);color:var(--orange-dark);
+  font:inherit;font-size:12.5px;font-weight:700;padding:5px 11px;border-radius:99px;cursor:pointer;
+  transition:background .15s,color .15s;
+}
+.restore-btn:hover{background:var(--orange);border-color:var(--orange);color:#fff}

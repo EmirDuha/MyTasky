@@ -12,6 +12,7 @@ function nextColor() {
     for (let n = 1; n <= PALETTE_SIZE; n++) if (!used.has(n)) return n;
     return (Object.keys(state.catColors).length % PALETTE_SIZE) + 1;
 }
+beforeSave.push(ensureColors);        // every save: new categories get a color, broken colors get fixed
 function ensureColors() {
     if (!state.catColors || typeof state.catColors !== 'object') state.catColors = {};
     const firstRun = Object.keys(state.catColors).length === 0;
@@ -58,7 +59,7 @@ function openCats() {
     pickedColor = nextColor();
     $('catName').value = '';
     renderCatDialog();
-    $('catDialog').showModal(); sfx('open');
+    popOpen($('catDialog'), $('newCat'));
     $('catName').focus();
 }
 function renderCatDialog() {
@@ -97,10 +98,17 @@ $('catForm').addEventListener('submit', e => {
     e.preventDefault();
     const input = $('catName'), name = input.value.trim().slice(0, 24);
     if (!name) return input.focus();
-    if (state.catColors[name]) { sfx('error'); input.setCustomValidity('This category already exists'); return input.reportValidity(); }
+    // "All" is the filter chip that shows every category; "__new" / "__manage" are the dropdown's own entries
+    const reserved = ['all', '__new', '__manage'].includes(name.toLowerCase());
+    const taken = Object.keys(state.catColors).some(c => c.toLowerCase() === name.toLowerCase());
+    if (reserved || taken) {
+        sfx('error');
+        input.setCustomValidity(reserved ? `"${name}" is a reserved name — pick another` : 'This category already exists');
+        return input.reportValidity();
+    }
     state.catColors[name] = pickedColor; sfx('create');
     lastCat = name; commit();
     $('newCat').value = name; paintSelect();
-    $('catDialog').close();
+    popClose($('catDialog'));
 });
-$('catClose').addEventListener('click', () => { sfx('close'); $('catDialog').close(); });
+wireDialog($('catDialog'), { closeBtn: $('catClose') });

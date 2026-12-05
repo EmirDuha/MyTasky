@@ -4,8 +4,9 @@
 //   pick:   click a task (Shift-click picks everything between it and the last one)
 //   stop:   ✕, the Select button again, or Esc
 // Every change can be undone from the toast.
-// Uses tasks.js (selecting, picked, visibleIds, find, lastUndo, doneSound), core.js, modal.js (askChoice),
-// categories.js (dot) and effects.js (breakAll).
+// The actions themselves are the same ones a single task uses (actions.js: setDone, deleteTasks,
+// archiveTasks, remember for Undo).
+// Uses tasks.js (selecting, picked, visibleIds), cards.js (fmtDue), core.js, modal.js (askChoice), categories.js (dot).
 
 let lastPick = null;   // anchor for Shift-click ranges
 
@@ -72,92 +73,71 @@ $('bulkAll').addEventListener('click', () => {
 });
 document.addEventListener('keydown', e => {
     if (!selecting || document.querySelector('dialog[open]')) return;
-    const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName);
     if (e.key === 'Escape') { e.preventDefault(); stopSelecting(); }
-    if (!typing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); visibleIds.forEach(id => picked.add(id)); render(); }
+    if (!isTyping() && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); visibleIds.forEach(id => picked.add(id)); render(); }
 });
 
 // ----- the actions -----
-const copyTask = t => JSON.parse(JSON.stringify(t));
-// remember the picked tasks as they are now, so the toast's Undo can put them back
-function remember(tasks) { return tasks.map(t => [t, copyTask(t)]); }
-function plural(n, word = 'task') { return `${n} ${word}${n === 1 ? '' : 's'}`; }
-
 const DATE_CHOICES = () => {
-    const d = n => { const x = new Date(); x.setDate(x.getDate() + n); return dateKey(x); };
+    const day = n => dateKey(addDays(n)), short = n => fmtDate(addDays(n), { day: 'numeric', month: 'short' });
     const toMonday = (8 - new Date().getDay()) % 7 || 7;          // days until next Monday
     return [
-        { value: d(0), icon: '☀️', label: 'Today' },
-        { value: d(1), icon: '🌅', label: 'Tomorrow' },
-        { value: d(toMonday), icon: '📆', label: 'Next Monday', desc: new Date(d(toMonday)).toLocaleDateString('en-US', { day: 'numeric', month: 'short' }) },
-        { value: d(7), icon: '⏩', label: 'In a week', desc: new Date(d(7)).toLocaleDateString('en-US', { day: 'numeric', month: 'short' }) },
+        { value: day(0), icon: '☀️', label: 'Today' },
+        { value: day(1), icon: '🌅', label: 'Tomorrow' },
+        { value: day(toMonday), icon: '📆', label: 'Next Monday', desc: short(toMonday) },
+        { value: day(7), icon: '⏩', label: 'In a week', desc: short(7) },
         { value: '', icon: '🚫', label: 'No date' }
     ];
 };
+// priority choices with the same color dots as the add form
+const PRIO_CHOICES = () => [3, 2, 1, 0].map(p => ({ value: String(p), icon: `<i class="dot" style="--c:var(--prio-${p})"></i>`, label: PRIO[p] }));
+
+// change something on every picked task; Undo puts them back as they were
+function editPicked(tasks, change, message) {
+    lastUndo = { prev: remember(tasks) };
+    tasks.forEach(change);
+    sfx('stamp'); commit(); toast(message);
+}
 
 $('bulkBar').addEventListener('click', async e => {
     const btn = e.target.closest('[data-b]'); if (!btn || btn.disabled) return;
     const tasks = pickedTasks(); if (!tasks.length) return;
-    const n = tasks.length;
+    const n = plural(tasks.length, 'task');
 
     switch (btn.dataset.b) {
         case 'done': {
             const done = !tasks.every(t => t.done);
             lastUndo = { prev: remember(tasks) };
-            tasks.forEach(t => { t.done = done; (t.subs || []).forEach(s => s.done = done); });
+            tasks.forEach(t => setDone(t, done));
             doneSound(done, btn, tasks);
-            commit(); toast(`${plural(n)} marked ${done ? 'done' : 'not done'}`);
+            commit(); toast(`${n} marked ${done ? 'done' : 'not done'}`);
             break;
         }
         case 'prio': {
-            const v = await askChoice('Set priority', [3, 2, 1, 0].map(p => ({
-                value: String(p), icon: ['⚪', '🟡', '🟠', '🔴'][p], label: p ? PRIO[p] : 'No Priority'
-            })), { icon: '⚑', from: btn });
-            if (v === null) return;
-            lastUndo = { prev: remember(tasks) };
-            tasks.forEach(t => t.prio = +v);
-            sfx('stamp'); commit(); toast(`${plural(n)} set to ${+v ? PRIO[v] : 'No Priority'}`);
+            const v = await askChoice('Set priority', PRIO_CHOICES(), { icon: '⚑', from: btn });
+            if (v !== null) editPicked(tasks, t => t.prio = +v, `${n} set to ${PRIO[v]}`);
             break;
         }
         case 'cat': {
             const v = await askChoice('Move to category', Object.keys(state.catColors).map(c => ({ value: c, icon: dot(c), label: c })),
                 { icon: '🏷', from: btn });
-            if (v === null || !(v in state.catColors)) return;
-            lastUndo = { prev: remember(tasks) };
-            tasks.forEach(t => t.cat = v);
-            sfx('stamp'); commit(); toast(`${plural(n)} moved to ${v}`);
+            if (v !== null && v in state.catColors) editPicked(tasks, t => t.cat = v, `${n} moved to ${v}`);
             break;
         }
         case 'due': {
             const v = await askChoice('Set the date', DATE_CHOICES(), { icon: '📅', from: btn });
-            if (v === null) return;
-            lastUndo = { prev: remember(tasks) };
-            tasks.forEach(t => t.due = v);
-            sfx('stamp'); commit(); toast(v ? `${plural(n)} dated ${fmtDue(v)[0]}` : `Date removed from ${plural(n)}`);
+            if (v !== null) editPicked(tasks, t => t.due = v, v ? `${n} dated ${fmtDue(v)[0]}` : `Date removed from ${n}`);
             break;
         }
-        case 'archive': {
-            // the archive holds finished tasks, so the picked ones are ticked off on the way in
-            const prev = remember(tasks), idx = tasks.map(t => state.tasks.indexOf(t)), now = Date.now();
-            tasks.forEach(t => { t.done = true; (t.subs || []).forEach(s => s.done = true); t.open = false; t.archivedAt = now; });
-            state.tasks = state.tasks.filter(t => !picked.has(t.id));
-            state.archive = [...tasks, ...state.archive];
-            lastUndo = { tasks, idx, archived: true, prev };
-            sfx('whoosh'); selecting = false; picked.clear();
-            commit(); toast(`${plural(n)} sent to archive`);
+        case 'archive':
+            selecting = false; picked.clear();
+            archiveTasks(tasks);
             break;
-        }
         case 'del': {
-            sfx('crack');
             const cards = tasks.map(t => document.querySelector(`#list li.task[data-id="${t.id}"]`)).filter(Boolean);
             $('bulkBar').querySelectorAll('[data-b]').forEach(b => b.disabled = true);   // no double clicks mid-animation
-            await breakAll(cards, 70);
-            const idx = tasks.map(t => state.tasks.indexOf(t));
-            state.tasks = state.tasks.filter(t => !tasks.includes(t));
-            lastUndo = { tasks, idx };
-            bankTasks(tasks);
             selecting = false; picked.clear();
-            commit(); toast(`${plural(n)} deleted`);
+            deleteTasks(tasks, cards);
             break;
         }
     }

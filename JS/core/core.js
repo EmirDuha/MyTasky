@@ -1,43 +1,61 @@
 // ===== CORE =====
-// Shared state, storage, small helpers, view switching and the toast.
+// The app's data (state), saving it, redrawing, and small helpers every other file uses.
 // Loaded first; every other script builds on these globals.
+//
+// ----- what's in state (saved under KEY) -----
+//   tasks[]       { id, title, done, prio 0–3, cat, due 'YYYY-MM-DD' | '', created (ms),
+//                   subs[] { id, title, done }, note, files[] { id, name, type, size }, open (panel shown),
+//                   doneAt (ms) + pts (XP earned) once ticked off — progress.js,
+//                   archivedAt (ms) once in the archive, welcome: true for the first-run examples }
+//   archive[]     finished tasks sent away (same shape), newest first — archive.js
+//   routines[]    { id, title, created 'YYYY-MM-DD', done { 'YYYY-MM-DD': true } } — routines.js
+//   catColors     { categoryName: paletteNumber 1–20 } — also the list of categories — categories.js
+//   bank, medals, seenLevel, xpReady, logoEaten, timeLord — XP & medals — progress.js
+//   dark, sound, masterVolume (0–1), alarmVolume (0–2), effects — appearance & settings — main.js, settings.js
+//   lastBackup, backupSince — the backup reminder — backup.js
+//   rev — how many times this data was saved (keeps two windows from overwriting each other)
+// The scratchpad (paint.js) and the timer (timer.js) are saved under their own keys; attachments in
+// the browser's file database (files.js).
 
 const KEY = 'MyTasky.v1';
-const PRIO = { 1: 'Whatever', 2: 'Important', 3: 'Emergency' };
+const PRIO = { 0: 'No Priority', 1: 'Whatever', 2: 'Important', 3: 'Emergency' };
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const LOCALE = 'en-US';        // how dates are written (one place to change it)
 
 let state = load();
-let toastTimer;
 
-// ----- storage -----
+// ----- loading -----
 function load() {
     let s = null;
     try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
-    if (!s || !Array.isArray(s.tasks)) s = {
-        dark: false, tasks: [
-            { id: uid(), title: 'Welcome to your task manager 🍊', done: false, prio: 2, cat: 'Casual', due: '', created: Date.now() },
-            { id: uid(), title: 'Double-click on a task to edit it', done: false, prio: 1, cat: 'Casual', due: '', created: Date.now() },
-            { id: uid(), title: 'You can drag and drop tasks to reorder them', done: true, prio: 0, cat: 'Casual', due: '', created: Date.now() }
-        ]
-    };
+    if (!s || !Array.isArray(s.tasks)) s = { dark: false, tasks: welcomeTasks() };
     return ensureLists(s);
 }
-// older saves / imported backups may miss these lists
+// the first-run examples. welcome: true → they never earn XP or count for medals (one of them starts ticked)
+function welcomeTasks() {
+    const t = (title, prio, done = false) => ({ id: uid(), title, done, prio, cat: 'Casual', due: '', created: Date.now(), welcome: true });
+    return [
+        t('Welcome to your task manager 🍊', 2),
+        t('Double-click on a task to edit it', 1),
+        t('You can send the completed task to the archive with the button right-below', 0, true)
+    ];
+}
+// older saves / imported backups may miss some parts
 function ensureLists(s) {
     if (!Array.isArray(s.archive)) s.archive = [];
     if (!Array.isArray(s.routines)) s.routines = [];
-    // progress (progress.js): XP kept from deleted things, medals won
     if (!s.bank || typeof s.bank !== 'object') s.bank = { xp: 0, tasks: 0 };
     if (!s.medals || typeof s.medals !== 'object') s.medals = {};
     if (!s.xpReady) {   // data from before XP existed: finished tasks count as 100 XP, with no finish time
-        [...s.tasks, ...s.archive].forEach(t => { if (t.done && t.pts == null) t.pts = 100; });
+        [...s.tasks, ...s.archive].forEach(t => { if (t.done && t.pts == null && !t.welcome) t.pts = 100; });
         s.xpReady = true;
     }
     return s;
 }
+
 // ----- safe saving -----
 // Every write goes through storageWrite: if the browser refuses (storage full, blocked),
-// a red bar says so instead of changes silently getting lost.
+// a red bar says so instead of changes silently getting lost (backup.js draws the bar).
 let storageBroken = false;
 function storageWrite(key, value) {
     try {
@@ -78,42 +96,64 @@ window.addEventListener('storage', e => {
     else location.reload();          // another window reset everything: start fresh here too
 });
 
-// save + redraw everything; call after any change to state
-// stampDone / checkRewards / announce: progress.js (XP, levels, medals)
-function commit() { ensureLists(state); ensureColors(); stampDone(); const news = checkRewards(); save(); render(); announce(news); }
-
-// other views (archive.js, routines.js, ...) register their render functions here
-const renderers = [];
-function render() { applyTheme(); renderTasks(); renderers.forEach(f => f()); }
+// ----- commit = tidy up + save + redraw; call after any change to state -----
+// Other files hook in without core having to know them:
+//   beforeSave  runs on the data first (e.g. categories.js fills in colors, progress.js stamps XP)
+//   renderers   draw a part of the page (every view registers one)
+//   afterRender runs once the page is drawn (e.g. progress.js pops up a new level)
+const beforeSave = [], renderers = [], afterRender = [];
+function commit() {
+    ensureLists(state);
+    beforeSave.forEach(f => f());
+    save();
+    render();
+    afterRender.forEach(f => f());
+}
+function render() { renderers.forEach(f => f()); }
 
 // ----- small helpers -----
 const $ = id => document.getElementById(id);
 function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+// is the keyboard busy in a text field? (then single-key shortcuts must stay quiet)
+function isTyping() {
+    const el = document.activeElement;
+    return ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName) || el.isContentEditable;
+}
+// start downloading a file (href: a blob: / data: address)
+function downloadFile(href, name) {
+    const a = document.createElement('a');
+    a.href = href; a.download = name; a.click();
+}
+// put new HTML inside an element only if it is different from last time. Things redrawn every frame
+// (the stopwatch / timer) would otherwise swap the elements under the mouse, and clicks on them get lost
+function setHTML(el, html) {
+    if (el._html === html) return;
+    el.innerHTML = html; el._html = html;
+}
+// the friendly message shown where a list is empty (icon: an emoji or a picture from img/)
+function emptyState(icon, text, extraClass = '') {
+    const pic = icon.endsWith('.svg') ? `<img class="empty-ico" src="img/${icon}" alt="">` : icon;
+    return `<div class="empty ${extraClass}"><div>${pic}</div>${text}</div>`;
+}
 
-// dates are stored as local 'YYYY-MM-DD' strings
+// ----- dates: stored as local 'YYYY-MM-DD' strings -----
+const DAY = 86400000;
 function dateKey(d = new Date()) {
     const pad = n => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+const fromKey = key => new Date(key + 'T00:00');                     // 'YYYY-MM-DD' → that day, 00:00
+function addDays(n, from = new Date()) { const d = new Date(from); d.setDate(d.getDate() + n); return d; }
+// whole days from a to b (dates or keys): 1 = b is the day after a
+function daysBetween(a, b) {
+    const day = x => typeof x === 'string' ? fromKey(x) : new Date(x.getFullYear(), x.getMonth(), x.getDate());
+    return Math.round((day(b) - day(a)) / DAY);
+}
+// write a date for people: fmtDate(d, { weekday: 'long' }) → "Saturday"
+function fmtDate(d, opts) { return (typeof d === 'string' ? fromKey(d) : new Date(d)).toLocaleDateString(LOCALE, opts); }
 function mondayIndex(d) { return (d.getDay() + 6) % 7; } // Mon = 0 ... Sun = 6
-
-// search a task by its title, its subtasks' titles and its note (q is lower-case)
-function matchesQuery(t, q) {
-    return !q || [t, ...(t.subs || [])].some(x => x.title.toLowerCase().includes(q)) || (t.note || '').toLowerCase().includes(q);
-}
-
-// shared bits of card markup
-function prioTag(prio) { return PRIO[prio] ? `<span class="tag prio prio-${prio}">${PRIO[prio]}</span>` : ''; }
-function subsTag(t) {
-    const subs = t.subs || [];
-    return subs.length ? `<span class="tag">☑ ${subs.filter(s => s.done).length}/${subs.length}</span>` : '';
-}
-// 📝 when the task has a note, 📎 n when it has attachments
-function extrasTags(t) {
-    const n = (t.files || []).length;
-    return (t.note ? '<span class="tag" title="Has a note">📝</span>' : '') + (n ? `<span class="tag" title="Attachments">📎 ${n}</span>` : '');
-}
 
 // double-click rename: Enter saves, Escape cancels, clicking away saves
 function editInline(el, maxLen, apply) {
@@ -136,7 +176,7 @@ function editInline(el, maxLen, apply) {
     el.onblur = () => finish(true);
 }
 
-// ----- views (top tabs: Tasks / Routines / Archive) -----
+// ----- views (top tabs: Tasks / Routines / Stats / Archive) -----
 function setView(v) {
     document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('on', b.dataset.view === v));
     document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.dataset.view === v));
@@ -148,7 +188,8 @@ $('views').addEventListener('click', e => {
     setView(b.dataset.view);
 });
 
-// ----- toast (optional undo button; the undo action lives in tasks.js) -----
+// ----- toast (optional undo button; what it undoes lives in tasks/actions.js) -----
+let toastTimer;
 function toast(msg, canUndo = true) {
     $('toastMsg').textContent = msg; $('undoBtn').hidden = !canUndo; $('toast').classList.add('show');
     clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 4500);

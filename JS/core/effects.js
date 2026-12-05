@@ -88,12 +88,13 @@ function breakCard(el) {
 // break several elements one after another (e.g. emptying the archive)
 function breakAll(els, stagger = 90) {
     if (unseen()) return Promise.resolve();
-    return Promise.all([...els].map((el, i) => wait(i * stagger).then(() => breakCard(el))));
+    return Promise.all([...els].map((el, i) => i && stagger ? wait(i * stagger).then(() => breakCard(el)) : breakCard(el)));
 }
 
 // ===== POP-UP DIALOGS =====
 // popOpen(dialog, button): the dialog grows out of the button that opened it (button is optional).
 // popClose(dialog): it shrinks back into that button, then closes.
+// wireDialog(dialog, { openBtn, closeBtn, onOpen }): the usual buttons + backdrop click, in one line.
 // Esc goes through popClose too, so every way of closing looks the same.
 
 // where the dialog grows from: its button — or, if there is none (or it was redrawn away), a gentle zoom
@@ -112,11 +113,11 @@ function popOpen(dlg, from) {
     dlg.showModal();
     if (!('ownSound' in dlg.dataset)) sfx('open');     // (the question box picks its own sound, modal.js)
     placeSliders();                // tab bars inside it (e.g. the timer) find their spot
-    if (calm()) return;
-    if (!dlg._popReady) {          // Esc: animate instead of closing at once
+    if (!dlg._popReady) {          // Esc goes the same way as every other close (popClose)
         dlg._popReady = true;
         dlg.addEventListener('cancel', e => { e.preventDefault(); popClose(dlg); });
     }
+    if (calm() || unseen()) return;
     dlg.animate([
         { transform: popTransform(dlg), opacity: 0 },
         { opacity: 1, offset: 0.35 },
@@ -126,10 +127,17 @@ function popOpen(dlg, from) {
     dlg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, pseudoElement: '::backdrop' });
 }
 
+// wire up a pop-up: the button that opens it (onOpen draws it first), its ✕ button, and a click on the dim backdrop
+function wireDialog(dlg, { openBtn, closeBtn, onOpen } = {}) {
+    if (openBtn) openBtn.addEventListener('click', () => { if (onOpen) onOpen(); popOpen(dlg, openBtn); });
+    if (closeBtn) closeBtn.addEventListener('click', () => popClose(dlg));
+    dlg.addEventListener('click', e => { if (e.target === dlg) popClose(dlg); });
+}
+
 function popClose(dlg) {
     if (!dlg.open || dlg._closing) return;
     if (!('ownSound' in dlg.dataset)) sfx('close');
-    if (calm()) return dlg.close();
+    if (calm() || unseen()) return dlg.close();     // nobody sees it shrink (e.g. a tab in the background): just close
     dlg._closing = true;
     dlg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, pseudoElement: '::backdrop', fill: 'forwards' });
     const shrink = dlg.animate([

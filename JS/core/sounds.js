@@ -21,15 +21,19 @@ function unlockAudio() {
 document.addEventListener('pointerdown', unlockAudio, { capture: true });
 
 function soundOn() { return state.sound !== false; }
-// Settings → Timer alarm volume: 0 … 1
-function alarmVolume() { const v = state.alarmVolume; return typeof v === 'number' && v >= 0 && v <= 1 ? v : 1; }
-// volume: 0 … 1 (the timer's alarms use alarmVolume())
+// Settings → Master volume: 0 … 1, for every sound (the timer alarm too); 1 = 100% (the default)
+function masterVolume() { const v = state.masterVolume; return typeof v === 'number' && v >= 0 && v <= 1 ? v : 1; }
+// Settings → Timer alarm volume: 0 … 2, on top of the master volume; 1 = 100% (the default)
+const ALARM_MAX = 2;   // the alarm can be turned up to 200% (Settings); keep it in step with the slider's max in MyTasky.html
+function alarmVolume() { const v = state.alarmVolume; return typeof v === 'number' && v >= 0 && v <= ALARM_MAX ? v : 1; }
+// volume: 1 = normal, below 1 quieter, above 1 louder (the timer's alarms use alarmVolume()); the master volume applies on top
 function sfx(name, { always = false, volume = 1 } = {}) {
+    volume *= masterVolume();
     if ((!soundOn() && !always) || !SOUNDS[name] || volume <= 0) return;
     const ctx = unlockAudio(); if (!ctx) return;
     try {
         let out = ctx.destination;
-        if (volume < 1) { out = ctx.createGain(); out.gain.value = volume; out.connect(ctx.destination); }
+        if (volume !== 1) { out = ctx.createGain(); out.gain.value = volume; out.connect(ctx.destination); }
         SOUNDS[name](ctx, out, ctx.currentTime + 0.01);
     } catch (e) { }
 }

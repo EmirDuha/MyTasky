@@ -2,7 +2,7 @@
 // A paint-like pop-up for quick notes and calculations, opened from the header.
 // Strokes are stored as points (not pixels), so undo is simple and the default "ink"
 // color follows the theme. Saved separately from tasks under its own key.
-// Uses core.js ($, dateKey, renderers) and effects.js (popOpen, popClose). Ink colors are defined in CSS (--p-ink, --p-orange, ...).
+// Uses core.js ($, dateKey, renderers, downloadFile) and effects.js (popClose, wireDialog). Ink colors are defined in CSS (--p-ink, --p-orange, ...).
 
 const PAINT_KEY = 'MyTasky.paint';
 const PAINT_W = 720, PAINT_H = 460;        // drawing coordinates; the canvas scales to fit
@@ -129,8 +129,7 @@ function downloadPaint(transparent = false) {
         c.globalCompositeOperation = 'destination-over';
         c.fillStyle = getComputedStyle(padCanvas).backgroundColor; c.fillRect(0, 0, PAINT_W, PAINT_H);
     }
-    const a = document.createElement('a');
-    a.href = out.toDataURL('image/png'); a.download = `scratch-${dateKey()}${transparent ? '-transparent' : ''}.png`; a.click();
+    downloadFile(out.toDataURL('image/png'), `scratch-${dateKey()}${transparent ? '-transparent' : ''}.png`);
 }
 
 // keyboard inside the pad: Ctrl+Z undo, Ctrl+Y / Ctrl+Shift+Z redo, P pen, E eraser
@@ -142,8 +141,7 @@ $('paintDialog').addEventListener('keydown', e => {
 });
 
 // ----- open / close -----
-$('paintBtn').addEventListener('click', () => { fitCanvas(); drawAll(); renderPaintBar(); popOpen($('paintDialog'), $('paintBtn')); });
-$('paintDialog').addEventListener('click', e => { if (e.target === $('paintDialog')) popClose($('paintDialog')); }); // backdrop
+wireDialog($('paintDialog'), { openBtn: $('paintBtn'), onOpen: () => { fitCanvas(); drawAll(); renderPaintBar(); } });
 $('paintDialog').addEventListener('close', () => { padCurrent = null; });
 
 // redraw if the theme changes (ink color follows it)
