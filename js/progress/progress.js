@@ -96,7 +96,7 @@ const MEDALS = [
     { id: 't50', icon: '🍊', art: 'trio', name: 'Fifty... Fifty!', desc: 'Finish 50 tasks', goal: 50, of: 'finished' },
     { id: 't100', icon: '🍊', art: 'gold', name: 'Centurion', desc: 'Finish 100 tasks', goal: 100, of: 'finished' },
     { id: 't500', icon: '🚀', name: 'Sensei', desc: 'Finish 500 tasks', goal: 500, of: 'finished' },
-    { id: 't1000', icon: '👑', name: 'Lebron of Tasking', desc: 'Finish 1000 tasks', goal: 1000, of: 'finished' },
+    { id: 't1000', icon: '🐐', name: 'GOAT of Tasking', desc: 'Finish 1000 tasks', goal: 1000, of: 'finished' },
     { id: 'early', icon: '🐦', name: 'Not Hanging Around', desc: 'Finish 10 tasks before their date', goal: 10, of: 'early' },
     { id: 'ontime', icon: '⏰', name: 'Right on Time', desc: 'Finish 25 dated tasks on time', goal: 25, of: 'onTime' },
     { id: 'sameday', icon: '⚡', name: 'Non-damaged Brain', desc: 'Finish 10 tasks on the day you added them', goal: 10, of: 'sameDay' },
