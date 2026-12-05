@@ -67,6 +67,8 @@ label.set-row{cursor:pointer}
 .set-vol input[type=range]{flex:1;min-width:0;accent-color:var(--orange);cursor:pointer}
 .set-vol output{min-width:40px;font-size:12.5px;font-weight:700;color:var(--orange-dark);text-align:right}
 .set-btns{display:flex;gap:6px}
+.set-foot{margin:6px 0 0;font-size:12px;color:var(--muted);text-align:center}
+.set-foot a{color:var(--orange-dark);font-weight:700}
 .set-btn{
   border:1px solid var(--line);background:var(--orange-softer);color:var(--orange-dark);font:inherit;font-size:13px;font-weight:700;
   padding:7px 12px;border-radius:10px;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s;

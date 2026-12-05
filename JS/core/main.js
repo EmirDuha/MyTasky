@@ -1,5 +1,6 @@
 // ===== MAIN =====
-// App-wide bits: the theme, keyboard shortcuts, noticing a new day, and the first draw.
+// App-wide bits: the theme, keyboard shortcuts, noticing a new day, the first draw, and turning on
+// offline support (sw.js).
 // Settings → settings.js, backups and the top bar → backup.js.
 
 // ----- theme -----
@@ -37,3 +38,10 @@ document.addEventListener('DOMContentLoaded', () => {
     ensureLists(state); ensureColors();
     render();
 });
+
+// ----- offline & installable (sw.js) -----
+// only when the page comes from a web address (opening the file from disk can't use it), and not
+// during a test run (tests should never touch the offline copies)
+if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !new URLSearchParams(location.search).has('test')) {
+    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { }));
+}

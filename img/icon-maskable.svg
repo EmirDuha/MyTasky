@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- MyTasky "maskable" icon: the logo on a full cream square, kept inside the middle 80%
+       so Windows / Android can cut it to a circle or a rounded square without clipping the orange -->
+  <rect width="512" height="512" fill="#fff1e5"/>
+  <g transform="translate(97 105.4) scale(.6)">
+  <circle cx="256" cy="284" r="206" fill="#ffb877"/>
+  <path fill="#ff7a1a" d="M314 84
+    C366 106 404 156 408 216
+    C412 262 382 288 346 274
+    C304 258 274 218 234 230
+    C194 242 188 292 208 332
+    C228 372 258 398 248 442
+    C244 462 216 476 170 474
+    A206 206 0 0 1 314 84 Z"/>
+  <path fill="#2fb865" d="M314 84 C324 40 378 12 480 20 C426 38 368 58 314 84 Z"/>
+  <path fill="#7ee8a2" d="M314 84 C368 58 426 38 480 20 C440 70 386 102 314 84 Z"/>
+  </g>
+</svg>

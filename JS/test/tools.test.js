@@ -1,6 +1,6 @@
 // ===== TESTS: TOOLS =====
 // Calendar, scratchpad, stopwatch, timer, timer alarms, and two windows sharing one alarm.
-// Runs inside tests.js (open the app as MyTasky.html?test); the helpers come from there.
+// Runs inside tests.js (open the app as index.html?test); the helpers come from there.
 
 testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, task, until, reset, section, played, freshTimer, alerts, counts, real }) => {
     section('Calendar');

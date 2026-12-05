@@ -1,0 +1,21 @@
+{
+    "id": "./",
+    "name": "MyTasky",
+    "short_name": "MyTasky",
+    "description": "A cute orange task manager: tasks, daily routines, stats, a stopwatch & timer, a scratchpad, and an orange tree that grows as you get things done. Everything stays on your device.",
+    "lang": "en",
+    "dir": "ltr",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "orientation": "any",
+    "background_color": "#fff7f0",
+    "theme_color": "#ff7a1a",
+    "categories": ["productivity", "utilities"],
+    "icons": [
+        { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        { "src": "img/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    ]
+}

@@ -1,5 +1,5 @@
 // ===== TESTS =====
-// Open the app as  MyTasky.html?test  to run. Your real data is never touched:
+// Open the app as  index.html?test  to run. Your real data is never touched:
 // saving is switched off while tests run, and reloading the page brings everything back.
 // The tests drive the app through the page (clicks, typing, forms) and only rely on
 // these globals: state, save, commit, askConfirm, showNotice, askChoice, addFiles + the file store functions (putFile, getFile, deleteFile,

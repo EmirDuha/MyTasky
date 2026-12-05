@@ -1,6 +1,6 @@
 // ===== TESTS: STATS =====
 // Tiles, donut charts (and jumping from a slice to the task list), the routine heatmap.
-// Runs inside tests.js (open the app as MyTasky.html?test); the helpers come from there.
+// Runs inside tests.js (open the app as index.html?test); the helpers come from there.
 
 testArea(async ({ q, qa, shown, check, eq, dayKey, click, view, titles, task, typeInto, reset, section, counts }) => {
     section('Stats');

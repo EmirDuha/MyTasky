@@ -1,7 +1,7 @@
 // ===== TESTS: TASKS =====
 // Adding, sorting, filtering and editing tasks; subtasks, notes, files, delete & undo,
 // the archive, categories, old saves, and select mode (bulk actions).
-// Runs inside tests.js (open the app as MyTasky.html?test); the helpers come from there.
+// Runs inside tests.js (open the app as index.html?test); the helpers come from there.
 
 testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, view, titles, card, task, typeInto, pick, until, key_, addTask, inlineEdit, drag, reset, section, fileStore, alerts, real }) => {
     section('Tasks');

@@ -1,6 +1,6 @@
 // ===== TESTS: ROUTINES =====
 // The weekly grid and streaks.
-// Runs inside tests.js (open the app as MyTasky.html?test); the helpers come from there.
+// Runs inside tests.js (open the app as index.html?test); the helpers come from there.
 
 testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, dayKey, click, view, inlineEdit, reset, section, counts }) => {
     section('Routines');

@@ -1,7 +1,7 @@
 // ===== TESTS: APP =====
 // Theme & keys, sounds, backup, data safety, the in-app dialogs, celebration, sliding tabs,
 // icons, settings, a new day, English everywhere, and "hidden means hidden".
-// Runs inside tests.js (open the app as MyTasky.html?test); the helpers come from there.
+// Runs inside tests.js (open the app as index.html?test); the helpers come from there.
 
 testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, view, titles, card, task, typeInto, pick, until, key_, addTask, reset, section, played, lastSound, nativeCalls, alerts, counts, real }) => {
     section('Theme & keys');
@@ -466,6 +466,29 @@ testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, v
     const words = [...document.querySelectorAll('body *')].filter(el => el.children.length === 0 && el.id !== 'list' && !el.closest('#list, #archiveList'))
         .map(el => el.textContent + ' ' + (el.getAttribute('title') || '') + ' ' + (el.getAttribute('placeholder') || ''));
     eq('no Turkish letters in the interface text', words.filter(w => turkish.test(w)), []);
+
+    section('Installable & offline');
+    check('the page links its app manifest', q('link[rel="manifest"]')?.getAttribute('href') === 'manifest.webmanifest');
+    check('Settings links the privacy policy', q('#settingsDialog a[href="privacy.html"]'));
+    if (location.protocol.startsWith('http')) {        // these need a web address (Live Server / the real site)
+        const get = async path => { const r = await fetch(path, { cache: 'no-store' }); return r.ok ? r : null; };
+        const man = await (await get('manifest.webmanifest'))?.json();
+        check('the manifest names the app and opens it as its own window', man?.name === 'MyTasky' && man.start_url === './' && man.display === 'standalone', man);
+        const sizes = (man?.icons || []).map(i => i.sizes + ' ' + i.purpose);
+        check('...with 192 / 512 icons and a maskable one', ['192x192 any', '512x512 any', '512x512 maskable'].every(x => sizes.includes(x)), sizes);
+        const iconsLoad = await Promise.all((man?.icons || []).map(i => get(i.src)));
+        check('...and every icon file exists', iconsLoad.length && iconsLoad.every(Boolean));
+        const swText = await (await get('sw.js'))?.text() || '';
+        const listed = [...(swText.match(/const FILES = \[([\s\S]*?)\];/)?.[1] || '').matchAll(/'([^']+)'/g)].map(m => m[1]);
+        const loaded = [...qa('link[href], script[src], img[src]')].map(el => el.getAttribute('href') || el.getAttribute('src'))
+            .filter(u => !/^(https?:|data:|blob:|#)/.test(u) && !u.endsWith('.test.js'));   // the test files are left out on purpose
+        const used = [...new Set([...loaded, 'img/tasks.svg', 'img/routine.svg', 'img/stats.svg', 'img/archive.svg', 'privacy.html'])];
+        eq('sw.js keeps a copy of every file the app loads (so it opens offline)', used.filter(u => !listed.includes(u)), []);
+        const missing = [];
+        for (const f of listed) if (!(await get(f))) missing.push(f);
+        eq('...and every file it lists exists (or nothing gets kept)', missing, []);
+        check('the privacy policy says data stays on the device', /stays on your device/.test(await (await get('privacy.html'))?.text() || ''));
+    }
 
     section('Hidden means hidden');
     reset(); view('stats');
