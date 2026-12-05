@@ -2,7 +2,7 @@
 // Daily habits checked off per day, shown as a Mon–Sun attendance grid.
 // state.routines = [{ id, title, created: 'YYYY-MM-DD', done: { 'YYYY-MM-DD': true } }]
 // Uses core.js (state, $, esc, uid, commit, renderers, dateKey, mondayIndex, WEEKDAYS, editInline)
-// and effects.js (breakCard).
+// and effects.js (breakAll).
 
 let weekOffset = 0; // 0 = this week, -1 = last week, ...
 
@@ -111,7 +111,7 @@ $('routineGrid').addEventListener('click', async e => {
     if (e.target.closest('[data-a=rdel]')) {
         if (!await askConfirm('Its whole history and streak will be deleted too.', { title: `Delete "${r.title}"?`, ok: 'Delete', danger: true, from: e.target.closest('[data-a=rdel]') })) return;
         sfx('crack');
-        breakCard(row).then(() => { state.routines = state.routines.filter(x => x !== r); bankRoutine(r); commit(); });
+        breakAll([row], 0).then(() => { state.routines = state.routines.filter(x => x !== r); bankRoutine(r); commit(); });
     }
 });
 

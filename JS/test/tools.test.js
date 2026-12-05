@@ -55,7 +55,13 @@ testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, t
     stroke([[100, 100], [150, 120], [200, 100]]);
     eq('drawing a line stores one pen stroke', padStrokes.map(s => [s.tool, s.color, s.size, s.points.length]), [['pen', 'ink', 3, 3]]);
     check('points are in drawing coordinates', Math.abs(padStrokes[0].points[0][0] - 100) < 1 && Math.abs(padStrokes[0].points[0][1] - 100) < 1, JSON.stringify(padStrokes[0].points[0]));
-    const inked = () => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; };
+    // count painted pixels on a copy made for reading (reading the app's own canvas over and over makes
+    // Chrome suggest "willReadFrequently", which the app doesn't need: it only draws)
+    const readable = (src, w = src.width, h = src.height) => {
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const cx = c.getContext('2d', { willReadFrequently: true }); cx.drawImage(src, 0, 0); return cx;
+    };
+    const inked = () => { const d = readable(cv).getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; };
     check('the line is painted on the canvas', inked() > 50, inked());
     click('.p-color[data-color="red"]'); click('.p-size[data-size="12"]');
     stroke([[300, 300]]);
@@ -85,8 +91,7 @@ testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, t
     // look at a corner pixel of the saved picture (nothing is drawn there)
     const cornerAlpha = async url => {
         const img = new Image(); img.src = url; await img.decode();
-        const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
-        const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0); return cx.getImageData(2, 2, 1, 1).data[3];
+        return readable(img).getImageData(2, 2, 1, 1).data[3];
     };
     eq('...with the paper color behind the drawing', await cornerAlpha(pngUrl), 255);
     askChoice = () => Promise.resolve('clear');
@@ -95,9 +100,7 @@ testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, t
     eq('...and nothing behind the drawing', await cornerAlpha(pngUrl), 0);
     const strokeAlpha = await (async () => {
         const img = new Image(); img.src = pngUrl; await img.decode();
-        const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
-        const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0);
-        const d = cx.getImageData(0, 0, cv.width, cv.height).data; let n = 0;
+        const d = readable(img).getImageData(0, 0, img.width, img.height).data; let n = 0;
         for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++; return n;
     })();
     check('...but the drawing itself is there', strokeAlpha > 50, strokeAlpha);
@@ -121,8 +124,11 @@ testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, t
     check('opens from its button on the stopwatch tab', q('#timerDialog').open && shown(q('#swDisplay')) && !shown(q('#cdInputs')));
     eq('starts at zero', q('#swDisplay').textContent, '00:00.00');
     check('Lap and Reset disabled before starting', q('#swLap').disabled && q('#swReset').disabled);
-    click('#swStart'); await sleep(250);
-    check('Start runs it', tm.sw.running && q('#swDisplay').textContent !== '00:00.00' && q('#swStart').textContent === 'Pause');
+    click('#swStart');
+    // the display ticks every frame while you watch, but only once a second in a window that's behind
+    // another one, so wait for the first tick instead of a fixed time
+    await until(() => q('#swDisplay').textContent !== '00:00.00', 2500);
+    check('Start runs it', tm.sw.running && q('#swDisplay').textContent !== '00:00.00' && q('#swStart').textContent === 'Pause', q('#swDisplay').textContent);
     check('header button shows it is running', q('#timerBtn').classList.contains('live'));
     check('window title shows the stopwatch', document.title.startsWith('⏱'));
     click('#swLap'); await sleep(60); click('#swLap');
@@ -137,7 +143,7 @@ testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, t
     check('Reset clears time and laps', q('#swDisplay').textContent === '00:00.00' && !qa('#swLaps li').length && q('#swStart').textContent === 'Start');
     click('#swStart'); click('#timerClose'); await sleep(450);
     check('keeps running while the pop-up is closed', !q('#timerDialog').open && tm.sw.running && q('#timerBtn').classList.contains('live'));
-    click('#timerBtn'); await sleep(50);
+    click('#timerBtn'); await until(() => parseFloat(q('#swDisplay').textContent.split(':')[1]) >= 0.4, 2500);
     check('...and shows the time that passed', parseFloat(q('#swDisplay').textContent.split(':')[1]) >= 0.4, q('#swDisplay').textContent);
     click('#swStart'); click('#swReset');
     check('changes are saved', counts.timerSaves > 5);
@@ -158,7 +164,7 @@ testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, t
     check('title shows the countdown', document.title.startsWith('⏳'));
     alerts.length = 0; counts.alarms = 0;
     click('#timerClose');
-    await sleep(1400);
+    await until(() => counts.alarms > 0 && alerts.length > 0, 3500);      // ~1 s, a bit more in a window that's behind another one
     check('when it ends: alarm sounds', counts.alarms === 1, counts.alarms);
     check('...and a "Time\'s up" message appears', alerts.some(a => a.includes('1-second timer is done')), alerts.join('|'));
     check('...header button shakes', q('#timerBtn').classList.contains('ring'));

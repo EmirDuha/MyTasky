@@ -28,9 +28,14 @@ function renderCategorySelect() {
     ensureColors();
     const cats = Object.keys(state.catColors);
     const sel = $('newCat'), cur = sel.value || DEFAULT_CAT;
+    // rebuilt only when the categories (or their colors) change: Chrome's DevTools wrongly reports every
+    // option it throws away as an accessibility issue, and the list is redrawn after every change in the app
+    const key = cats.map(c => c + ':' + state.catColors[c]).join('|');
+    if (sel._key === key) { sel.value = cats.includes(cur) ? cur : DEFAULT_CAT; paintSelect(); return; }
+    sel._key = key;
     // each option carries its color dot; browsers that can style dropdowns show it, others just show the name.
-    // Built element by element, with the name as plain text next to the dot: a <span> around it made Chrome's
-    // DevTools report an accessibility issue every time the selected category changed.
+    // Built element by element, with the name as plain text next to the dot (a <span> around it made Chrome's
+    // DevTools report an accessibility issue every time the selected category changed).
     const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
     const option = (value, ...kids) => el('option', { value }, ...kids);
     const swatch = c => { const i = el('i', { className: 'dot' }); i.style.setProperty('--c', catColor(c)); return i; };

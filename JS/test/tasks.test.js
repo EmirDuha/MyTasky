@@ -201,12 +201,12 @@ testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, v
     reset(); addTask('Keep 1'); addTask('Bye'); addTask('Keep 2');
     click(card('Bye').querySelector('[data-a=del]'));
     fxCheck('break effect starts', qa('.fx-piece').length === 2, qa('.fx-piece').length);
-    await sleep(700);
+    await until(() => !titles().includes('Bye'), 5000);   // after the effect (longer in a window that's behind another one)
     eq('task removed', titles(), ['Keep 2', 'Keep 1']);
     check('toast with undo', q('#toast').classList.contains('show') && q('#toastMsg').textContent === 'Task deleted' && !q('#undoBtn').hidden);
     click('#undoBtn');
     eq('undo restores at the same place', titles(), ['Keep 2', 'Bye', 'Keep 1']);
-    await sleep(700);
+    await until(() => !qa('.fx-piece').length, 5000);
     eq('effect pieces cleaned up', qa('.fx-piece').length, 0);
 
     section('Archive');
@@ -233,12 +233,12 @@ testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, v
     check('restore → top of tasks, not done, subtasks unchecked', state.tasks[0] === back && !back.done && back.subs.every(s => !s.done) && !('archivedAt' in back));
     check('restore toast has no undo', q('#undoBtn').hidden);
     click(qa('#archiveList li.task')[0].querySelector('[data-a=purge]'));
-    await sleep(700);
+    await until(() => !state.archive.length, 5000);
     eq('delete forever', state.archive.length, 0);
     check('empty archive message', q('#archiveList .empty'));
     state.archive = [{ id: 'a1', title: 'x', done: true, prio: 0, cat: 'Casual', archivedAt: Date.now() }, { id: 'a2', title: 'y', done: true, prio: 0, cat: 'Casual', archivedAt: Date.now() }];
     commit(); click('#emptyArchive');
-    await sleep(1000);
+    await until(() => !state.archive.length, 5000);
     eq('empty archive', state.archive.length, 0);
 
     section('Categories');
@@ -351,7 +351,7 @@ testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, v
     click('#selectBtn'); click(card('B')); click(card('Other'));
     click('#bulkBar [data-b="del"]'); await sleep(120);
     fxCheck('Delete breaks the cards', qa('.fx-piece').length >= 4, qa('.fx-piece').length);
-    await sleep(900);
+    await until(() => !titles().includes('Other'), 5000);
     eq('...and removes them', titles(), ['D', 'C', 'A']);
     eq('toast', q('#toastMsg').textContent, '2 tasks deleted');
     click('#undoBtn');

@@ -50,7 +50,7 @@
     const typeInto = (sel, value) => { const el = q(sel); el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); };
     const pick = (sel, value) => { const el = q(sel); el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); };
     // wait until something is true (slow machines / heavy PDF previews need longer than others)
-    const until = async (fn, ms = 3000) => { const end = Date.now() + ms; while (!fn() && Date.now() < end) await sleep(25); return fn(); };
+    const until = async (fn, ms = 5000) => { const end = Date.now() + ms; while (!fn() && Date.now() < end) await sleep(25); return fn(); };
     // shown in the reward pop-up now, or waiting its turn
     const announced = s => q('#rewardPop').textContent.includes(s) || rewardQueue.some(m => m.includes(s));
     const key_ = (k, target = document) => target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));

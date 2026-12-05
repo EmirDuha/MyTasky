@@ -2,7 +2,7 @@
 // The weekly grid and streaks.
 // Runs inside tests.js (open the app as index.html?test); the helpers come from there.
 
-testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, dayKey, click, view, inlineEdit, reset, section, counts }) => {
+testArea(async ({ q, qa, shown, check, fxCheck, eq, dayKey, click, view, until, inlineEdit, reset, section, counts }) => {
     section('Routines');
     reset({
         routines: [
@@ -37,7 +37,7 @@ testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, dayKey, click, view, 
     inlineEdit(q('li.routine[data-id="r2"] .r-name .title'), 'Renamed habit');
     check('rename routine', state.routines.find(r => r.id === 'r2').title === 'Renamed habit');
     click(q('li.routine[data-id="r2"] [data-a=rdel]'));
-    await sleep(700);
+    await until(() => !state.routines.some(r => r.id === 'r2'), 5000);
     check('delete routine', !state.routines.some(r => r.id === 'r2'));
 
     section('Streaks');

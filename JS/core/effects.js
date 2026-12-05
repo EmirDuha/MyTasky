@@ -82,13 +82,16 @@ function breakCard(el) {
     });
 
     el.style.visibility = 'hidden';
-    return wait(260).then(() => ended(collapse(el, h), 200));
+    // (if the list was redrawn meanwhile, the card is already gone: nothing left to fold away)
+    return wait(260).then(() => el.isConnected ? ended(collapse(el, h), 200) : undefined);
 }
 
 // break several elements one after another (e.g. emptying the archive)
+// never fails: whatever goes wrong with the show, the delete itself still happens
 function breakAll(els, stagger = 90) {
     if (unseen()) return Promise.resolve();
-    return Promise.all([...els].map((el, i) => i && stagger ? wait(i * stagger).then(() => breakCard(el)) : breakCard(el)));
+    const one = el => { try { return Promise.resolve(breakCard(el)).catch(() => { }); } catch (e) { return Promise.resolve(); } };
+    return Promise.all([...els].map((el, i) => i && stagger ? wait(i * stagger).then(() => one(el)) : one(el)));
 }
 
 // ===== POP-UP DIALOGS =====

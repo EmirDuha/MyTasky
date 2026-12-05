@@ -1,7 +1,7 @@
 // ===== ARCHIVE =====
 // Completed tasks sent from the Tasks view live in state.archive (newest first).
 // Uses core.js (state, $, commit, toast, renderers, emptyState, daysBetween, fmtDate), cards.js (archiveCard,
-// matchesQuery), actions.js (setDone), effects.js (breakCard, breakAll), files.js (deleteFilesOf), modal.js (askConfirm)
+// matchesQuery), actions.js (setDone), effects.js (breakAll), files.js (deleteFilesOf), modal.js (askConfirm)
 // and progress.js (bankTasks).
 
 let archiveQuery = '';
@@ -53,7 +53,7 @@ $('archiveList').addEventListener('click', async e => {
     if (btn.dataset.a === 'purge') {
         if (!await askConfirm(`"${t.title}" will be gone for good, with its files.`, { title: 'Delete forever?', ok: 'Delete', danger: true, from: btn })) return;
         sfx('crack');
-        breakCard(btn.closest('li.task')).then(() => { state.archive = state.archive.filter(x => x !== t); bankTasks([t]); commit(); deleteFilesOf([t]); });
+        breakAll([btn.closest('li.task')], 0).then(() => { state.archive = state.archive.filter(x => x !== t); bankTasks([t]); commit(); deleteFilesOf([t]); });
     }
 });
 
