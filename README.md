@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://YOUR-USERNAME.github.io/mytasky/"><b>🍊 Open MyTasky</b></a>
+  <a href="https://emirduha.github.io/MyTasky/"><b>🍊 Open MyTasky</b></a>
   &nbsp;·&nbsp; works offline &nbsp;·&nbsp; installable &nbsp;·&nbsp; no account needed
 </p>
 
