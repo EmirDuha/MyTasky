@@ -101,6 +101,9 @@
     const fileStore = new Map();
     const freshTimer = () => ({ mode: 'stopwatch', sw: { running: false, startedAt: 0, base: 0, laps: [] }, cd: { running: false, endAt: 0, duration: 300000, left: 300000 } });
     function standIns() {
+        // a silent stand-in for the speakers: the tests that play real sounds draw into it, nothing is heard,
+        // and the browser has no reason to warn that sound was started without a click
+        audioCtx = new OfflineAudioContext(2, 44100, 44100);
         save = () => {};                         // never write to your real storage
         savePaint = () => {};                    // ...including your scratchpad drawings
         saveTimer = () => { counts.timerSaves++; };   // ...and your stopwatch / timer

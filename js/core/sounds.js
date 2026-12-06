@@ -10,15 +10,19 @@
 
 let audioCtx = null;
 
-// browsers only allow sound after the first click / tap, so get ready on the first one
+// browsers only allow sound after the first real click / tap / key press, so get ready on the first one.
+// Before that, don't even try: the browser would refuse and print a warning every time.
+const userHasInteracted = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
 function unlockAudio() {
+    if (!audioCtx && !userHasInteracted()) return null;
     try {
         audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === 'suspended') audioCtx.resume();
+        if (audioCtx.state === 'suspended' && userHasInteracted()) audioCtx.resume().catch(() => { });
     } catch (e) { audioCtx = null; }
     return audioCtx;
 }
 document.addEventListener('pointerdown', unlockAudio, { capture: true });
+document.addEventListener('keydown', unlockAudio, { capture: true });
 
 function soundOn() { return state.sound !== false; }
 // Settings → Master volume: 0 … 1, for every sound (the timer alarm too); 1 = 100% (the default)
