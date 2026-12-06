@@ -2,7 +2,7 @@
 // The HTML of a task card and the bits on it (tags, due date, the open panel). Only drawing —
 // what happens when you click lives in tasks.js, actions.js and bulk.js.
 // Shared with the archive (archive.js) and the calendar (calendar.js).
-// Uses core.js (esc, PRIO, daysBetween, fmtDate, dateKey), categories.js (catColor), files.js (fileSize)
+// Uses core.js (esc, PRIO, daysBetween, fmtDate, dateKey), categories.js (catColor), files.js (fileSize, fileIcon)
 // and tasks.js (picked, selecting).
 
 // ----- tags -----
@@ -84,11 +84,11 @@ function subsPanel(t) {
         <div class="files">${(t.files || []).map(f => `
           <span class="file-item">
             <button type="button" class="file-chip" data-a="fileopen" data-fid="${f.id}" title="Open">
-              ${f.type === 'application/pdf' ? '📄' : '🖼'} <span>${esc(f.name)}</span><small>${fileSize(f.size)}</small>
+              ${fileIcon(f)} <span>${esc(f.name)}</span><small>${fileSize(f.size)}</small>
             </button>
             <button type="button" class="act" data-a="filedel" data-fid="${f.id}" title="Remove file">✕</button>
           </span>`).join('')}
-          <button type="button" class="attach-btn" data-a="attach">📎 Attach PNG, JPG or PDF</button>
+          <button type="button" class="attach-btn" data-a="attach" title="Images, PDF, text, audio, PowerPoint, Word or Excel (up to 50 MB)">📎 Attach a file</button>
         </div>
       </div>
     </li>`;

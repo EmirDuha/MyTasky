@@ -22,7 +22,7 @@
 - **Priorities**: Emergency, Important, Whatever or No Priority, each with its own color
 - **Categories** with colored dots (Casual, Project and Study to start; add your own)
 - **Due dates** that show *Today*, *Tomorrow* or how many days late a task is
-- **Subtasks, notes and attachments** (images and PDFs, previewed right in the app)
+- **Subtasks, notes and attachments**: images, PDFs, text and audio open right in the app; PowerPoint, Word and Excel files are kept with the task
 - **Search, filter and drag to reorder**
 - **Select mode** to finish, re-prioritize, re-date, archive or delete many tasks at once
 - **Undo** for deletions, plus an **archive** for finished tasks

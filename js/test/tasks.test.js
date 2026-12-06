@@ -158,11 +158,11 @@ testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, v
     reset(); addTask('Study paper');
     const pdfFile = new File(['%PDF-1.4 test'], 'paper.pdf', { type: 'application/pdf' });
     const pngFile = new File([new Uint8Array([137, 80, 78, 71])], 'figure.png', { type: 'image/png' });
-    const txtFile = new File(['x'], 'notes.txt', { type: 'text/plain' });
+    const exeFile = new File(['x'], 'setup.exe', { type: 'application/x-msdownload' });
     alerts.length = 0;
-    await addFiles(task('Study paper'), [pdfFile, pngFile, txtFile]);
+    await addFiles(task('Study paper'), [pdfFile, pngFile, exeFile]);
     eq('PNG + PDF attached, other types refused', task('Study paper').files.map(f => [f.name, f.type]), [['paper.pdf', 'application/pdf'], ['figure.png', 'image/png']]);
-    check('refused file is reported', alerts.length === 1 && alerts[0].includes('notes.txt'), alerts.join('|'));
+    check('refused file is reported', alerts.length === 1 && alerts[0].includes('setup.exe'), alerts.join('|'));
     check('file contents stored separately', fileStore.size === 2 && fileStore.get(task('Study paper').files[0].id) === pdfFile);
     check('task info stays small (no file data in it)', JSON.stringify(task('Study paper')).length < 600);
     check('panel opens to show them', task('Study paper').open && qa('.file-chip').length === 2);
@@ -196,6 +196,47 @@ testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, v
     click(q('#archiveList [data-a=purge]'));
     await sleep(1150);   // let the falling pieces finish too
     eq('deleting forever also deletes the stored file', fileStore.size, 0);
+
+    section('More file types');
+    reset(); addTask('Files galore');
+    const mk = (name, type, body = 'x') => new File([body], name, { type });
+    const many = [mk('photo.webp', 'image/webp'), mk('fun.gif', 'image/gif'), mk('pic.avif', 'image/avif'),
+        mk('todo.txt', 'text/plain', 'Buy milk\n<b>not bold</b>'), mk('readme.md', ''),
+        mk('memo.m4a', 'audio/x-m4a'), mk('song.mp3', 'audio/mpeg'), mk('rec.wav', 'audio/wav'), mk('voice.ogg', 'audio/ogg'),
+        mk('deck.pptx', ''), mk('essay.docx', OFFICE + 'wordprocessingml.document'), mk('budget.xlsx', '')];
+    alerts.length = 0;
+    await addFiles(task('Files galore'), [...many, mk('setup.exe', 'application/x-msdownload'), mk('backup.zip', 'application/zip')]);
+    const galore = () => task('Files galore').files;
+    eq('images, text, sounds and Office files are all accepted', galore().map(f => f.name), many.map(f => f.name));
+    check('...a missing file type is filled in from the name', galore().find(f => f.name === 'deck.pptx').type === OFFICE + 'presentationml.presentation'
+        && galore().find(f => f.name === 'readme.md').type === 'text/markdown');
+    check('other types are refused, and the message says what can be attached',
+        alerts.length === 1 && alerts[0].includes('setup.exe') && alerts[0].includes('backup.zip') && alerts[0].includes('PPTX, DOCX, XLSX') && alerts[0].includes('MP3'), alerts[0]);
+    eq('each kind has its own icon', qa('.file-chip').map(c => c.textContent.trim().split(/\s/)[0]),
+        ['🖼', '🖼', '🖼', '🗒', '🗒', '🎵', '🎵', '🎵', '🎵', '📽', '📘', '📊']);
+    const chip = name => qa('.file-chip').find(c => c.textContent.includes(name));
+    const closePreview = async () => { click('#fileClose'); await until(() => !q('#fileDialog').open && q('#fileView').innerHTML === ''); };
+    click(chip('photo.webp')); await until(() => q('#fileView img'));
+    check('a WEBP shows as a picture', q('#fileView img')?.src.startsWith('blob:'));
+    await closePreview();
+    click(chip('todo.txt')); await until(() => q('#fileView .file-text'));
+    check('a text file shows its text (as plain text, never as HTML)', q('.file-text')?.textContent === 'Buy milk\n<b>not bold</b>' && !q('.file-text b'));
+    await closePreview();
+    click(chip('memo.m4a')); await until(() => q('#fileView audio'));
+    check('a sound gets a player', q('#fileView audio')?.src.startsWith('blob:') && q('#fileView audio').controls);
+    await closePreview();
+    check('closing the preview stops the sound (the player is gone)', !q('#fileView audio'));
+    click(chip('deck.pptx')); await until(() => q('#fileCardDownload'));
+    check("an Office file says it opens in its app, with a Download button", q('#fileView').textContent.includes('PowerPoint') && shown(q('#fileCardDownload')));
+    let gotFile = null; const realAnchorClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () { gotFile = this.download; };
+    click('#fileCardDownload');
+    HTMLAnchorElement.prototype.click = realAnchorClick;
+    eq('...which saves it under its own name', gotFile, 'deck.pptx');
+    await closePreview();
+    click(chip('budget.xlsx')); await until(() => q('#fileCardDownload'));
+    check('...Excel for a spreadsheet', q('#fileView').textContent.includes('Excel'));
+    await closePreview();
 
     section('Delete & undo');
     reset(); addTask('Keep 1'); addTask('Bye'); addTask('Keep 2');

@@ -48,6 +48,19 @@
 .file-view{height:min(76vh,820px);border-radius:12px;background:var(--orange-softer);display:grid;place-items:center;overflow:auto}
 .file-view img{max-width:100%;max-height:100%;object-fit:contain}
 .file-view iframe{width:100%;height:100%;border:0;border-radius:12px;background:#fff}
+/* text files: the whole box, readable, top-left */
+.file-view[data-kind="text"]{place-items:stretch}
+.file-text{margin:0;padding:16px 18px;overflow:auto;background:var(--card);border-radius:12px;text-align:left;
+  white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 ui-monospace,"Cascadia Mono",Consolas,monospace;color:var(--text)}
+/* sounds and Office files: a small card instead of a big empty box */
+.file-view[data-kind="audio"],.file-view[data-kind="office"],.file-view[data-kind="other"]{height:auto;padding:34px 20px}
+.file-card{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;max-width:420px}
+.file-big-icon{font-size:56px;line-height:1;margin-bottom:6px}
+.file-card b{font-size:16px;overflow-wrap:anywhere}
+.file-card small{color:var(--muted)}
+.file-card p{margin:10px 0 4px;color:var(--muted);font-size:14px}
+.file-card audio{margin-top:12px;width:min(360px,80vw)}
+.file-card .add-btn{margin-top:6px}
 
 /* settings dialog (settings.js) */
 .settings-dialog{width:min(460px,94vw)}
