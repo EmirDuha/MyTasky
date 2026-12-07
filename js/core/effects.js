@@ -109,18 +109,18 @@ function popTransform(dlg) {
     return `translate(${dx}px,${dy}px) scale(${Math.max(b.width / d.width, 0.04)})`;
 }
 
-function popOpen(dlg, from) {
+function popOpen(dlg, from, { quiet = false } = {}) {   // quiet: no sound, no grow (e.g. Settings coming back after a reload)
     // still shrinking away from the last time? finish that now, so its late close can't shut this one
     if (dlg.open) { dlg.getAnimations({ subtree: true }).forEach(a => a.cancel()); dlg._closing = false; dlg.close(); }
     dlg._from = from;
     dlg.showModal();
-    if (!('ownSound' in dlg.dataset)) sfx('open');     // (the question box picks its own sound, modal.js)
+    if (!quiet && !('ownSound' in dlg.dataset)) sfx('open');     // (the question box picks its own sound, modal.js)
     placeSliders();                // tab bars inside it (e.g. the timer) find their spot
     if (!dlg._popReady) {          // Esc goes the same way as every other close (popClose)
         dlg._popReady = true;
         dlg.addEventListener('cancel', e => { e.preventDefault(); popClose(dlg); });
     }
-    if (calm() || unseen()) return;
+    if (quiet || calm() || unseen()) return;
     dlg.animate([
         { transform: popTransform(dlg), opacity: 0 },
         { opacity: 1, offset: 0.35 },

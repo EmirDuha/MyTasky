@@ -6,6 +6,7 @@
 // Below them: a routine heatmap — one square per day for the last 26 weeks.
 // Uses core.js (state, $, esc, renderers, PRIO, dateKey, mondayIndex, setView, toast),
 // categories.js (catColor) and tasks.js (daysLate, setFilter, catFilter, query).
+// Texts go through i18n.js (T, Tn, pctText).
 
 let statsScope = 'active';
 let statsMode = 'charts';   // 'charts' or 'progress' (the 🏆 button on the right: level & medals, see progress.js)
@@ -38,23 +39,23 @@ function renderStats() {
         .filter(s => s.count).sort((a, b) => b.count - a.count);      // largest first; color stays the category's
     const byPrio = PRIO_SLICES.map(s => ({ ...s, count: tasks.filter(t => (t.prio || 0) === s.key).length })).filter(s => s.count);
 
-    $('statCat').innerHTML = chartCard('By category', byCat, tasks.length);
-    $('statPrio').innerHTML = chartCard('By priority', byPrio, tasks.length);
+    $('statCat').innerHTML = chartCard(T('By category'), byCat, tasks.length);
+    $('statPrio').innerHTML = chartCard(T('By priority'), byPrio, tasks.length);
     renderHeatmap();
 }
 
 // ----- one card: donut + legend -----
 function chartCard(title, slices, total) {
-    if (!total) return `<h3 class="chart-title">${title}</h3>` + emptyState('stats.svg', 'No tasks here yet.', 'chart-empty');
+    if (!total) return `<h3 class="chart-title">${title}</h3>` + emptyState('stats.svg', T('No tasks here yet.'), 'chart-empty');
     return `<h3 class="chart-title">${title}</h3>
-      <p class="chart-hint">Click a slice to see those tasks</p>
+      <p class="chart-hint">${T('Click a slice to see those tasks')}</p>
       <div class="chart-body">
         <div class="donut-wrap">
           ${donut(slices, total)}
-          <div class="donut-center"><b>${total}</b><small>${total === 1 ? 'task' : 'tasks'}</small></div>
+          <div class="donut-center"><b>${total}</b><small>${T(total === 1 ? 'task' : 'tasks')}</small></div>
         </div>
         <ul class="legend">${slices.map((s, i) => `
-          <li class="legend-row" data-i="${i}" data-key="${esc(s.key)}" title="Show these tasks">
+          <li class="legend-row" data-i="${i}" data-key="${esc(s.key)}" title="${T('Show these tasks')}">
             <i class="swatch" style="--c:${s.color}"></i>
             <span class="legend-name">${esc(s.label)}</span>
             <b class="legend-count">${s.count}</b>
@@ -64,7 +65,7 @@ function chartCard(title, slices, total) {
         </ul>
       </div>`;
 }
-const pct = (n, total) => Math.round(n / total * 100) + '%';
+const pct = (n, total) => pctText(Math.round(n / total * 100));
 
 // ring of slices; a thin card-colored gap separates neighbours
 function donut(slices, total) {
@@ -106,7 +107,7 @@ function statsHover(card, i, e) {
     const row = card.querySelector(`.legend-row[data-i="${i}"]`), n = row.querySelector('.legend-count').textContent;
     showStatTip(`<i class="swatch" style="--c:${row.querySelector('.swatch').style.getPropertyValue('--c')}"></i>
         <b>${row.querySelector('.legend-name').textContent}</b>
-        <span>${n} ${n === '1' ? 'task' : 'tasks'} · ${row.querySelector('.legend-pct').textContent}</span>`, e);
+        <span>${n} ${T(n === '1' ? 'task' : 'tasks')} · ${row.querySelector('.legend-pct').textContent}</span>`, e);
 }
 ['statCat', 'statPrio'].forEach(id => {
     const card = $(id);
@@ -124,9 +125,9 @@ function statsHover(card, i, e) {
 // ----- click → Tasks view filtered to that category / priority -----
 function openFiltered(kind, key) {
     if (kind === 'cat' && !state.tasks.some(t => t.cat === key))
-        return toast(`No ${key} tasks in your list — they're all in the archive`, false);
+        return toast(T("No {cat} tasks in your list — they're all in the archive", { cat: key }), false);
     if (kind === 'prio' && !state.tasks.some(t => String(t.prio || 0) === key))
-        return toast('No tasks with this priority in your list — they\'re all in the archive', false);
+        return toast(T("No tasks with this priority in your list — they're all in the archive"), false);
     query = ''; $('search').value = '';
     catFilter = kind === 'cat' ? key : 'All';
     setView('tasks');
@@ -139,7 +140,7 @@ const HM_WEEKS = 26;
 function renderHeatmap() {
     const box = $('statHeat'), rs = state.routines;
     if (!rs.length) {
-        box.innerHTML = `<h3 class="chart-title">Routine activity</h3>` + emptyState('routine.svg', 'Add routines to see your activity here.', 'chart-empty');
+        box.innerHTML = `<h3 class="chart-title">${T('Routine activity')}</h3>` + emptyState('routine.svg', T('Add routines to see your activity here.'), 'chart-empty');
         return;
     }
     const today = dateKey(), start = new Date(); start.setHours(0, 0, 0, 0);
@@ -165,25 +166,25 @@ function renderHeatmap() {
         }
     }
     box.innerHTML = `
-      <h3 class="chart-title">Routine activity</h3>
-      <p class="chart-hint">Last 6 months · ${perfect} perfect ${perfect === 1 ? 'day' : 'days'} · ${active} ${active === 1 ? 'day' : 'days'} with at least one routine</p>
+      <h3 class="chart-title">${T('Routine activity')}</h3>
+      <p class="chart-hint">${T('Last 6 months')} · ${Tn(perfect, '{n} perfect day', '{n} perfect days')} · ${Tn(active, '{n} day with at least one routine', '{n} days with at least one routine')}</p>
       <div class="hm-scroll">
         <div class="hm">
-          <div class="hm-days"><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span></span></div>
+          <div class="hm-days"><span>${WEEKDAYS[0]}</span><span></span><span>${WEEKDAYS[2]}</span><span></span><span>${WEEKDAYS[4]}</span><span></span><span></span></div>
           <div class="hm-main">
             <div class="hm-months">${months}</div>
             <div class="hm-grid">${cells}</div>
           </div>
         </div>
       </div>
-      <div class="hm-legend">Less ${[0, 1, 2, 3, 4].map(l => `<i class="hm-cell l${l}"></i>`).join('')} More</div>`;
+      <div class="hm-legend">${T('Less')} ${[0, 1, 2, 3, 4].map(l => `<i class="hm-cell l${l}"></i>`).join('')} ${T('More')}</div>`;
     const scroller = box.querySelector('.hm-scroll'); scroller.scrollLeft = scroller.scrollWidth;   // newest weeks in view
 }
 $('statHeat').addEventListener('mousemove', e => {
     const c = e.target.closest('.hm-cell[data-day]');
     if (!c) return hideStatTip();
     const date = fmtDate(c.dataset.day, { weekday: 'short', day: 'numeric', month: 'short' });
-    showStatTip(`<b>${date}</b><span>${c.classList.contains('none') ? 'no routines yet' : `${c.dataset.done}/${c.dataset.of} routines`}</span>`, e);
+    showStatTip(`<b>${date}</b><span>${c.classList.contains('none') ? T('no routines yet') : T('{done}/{of} routines', { done: c.dataset.done, of: c.dataset.of })}</span>`, e);
 });
 $('statHeat').addEventListener('mouseleave', hideStatTip);
 

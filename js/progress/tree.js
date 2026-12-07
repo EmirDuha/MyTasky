@@ -5,14 +5,15 @@
 //                 If the tree is still too small to hold them all, the rest wait on the grass.
 //   basket        on Monday the tree is picked: everything finished before this week is in the basket.
 // Uses core.js (state, $, esc, dateKey, mondayIndex) and progress.js (totalXp, levelOf, rewardStats, GOLD_LEVEL).
+// Texts go through i18n.js (T, num, LOCALE).
 
 const TREE_STAGES = [
-    { from: 1, name: 'Seedling', icon: '🌱' },
-    { from: 5, name: 'Sapling', icon: '🌿' },
-    { from: 15, name: 'Young tree', icon: '🌳' },
-    { from: 30, name: 'Blossoming tree', icon: '🌸' },
-    { from: 50, name: 'Orange tree', icon: '🍊' },
-    { from: 100, name: 'Golden tree', icon: '✨' }
+    { from: 1, name: T('Seedling'), icon: '🌱' },
+    { from: 5, name: T('Sapling'), icon: '🌿' },
+    { from: 15, name: T('Young tree'), icon: '🌳' },
+    { from: 30, name: T('Blossoming tree'), icon: '🌸' },
+    { from: 50, name: T('Orange tree'), icon: '🍊' },
+    { from: 100, name: T('Golden tree'), icon: '✨' }
 ];
 const treeStage = level => [...TREE_STAGES].reverse().find(s => level >= s.from);
 const GROUND = 236, MID = 200;          // where the grass is, and the trunk's x
@@ -118,7 +119,7 @@ function treeSvg(level, frac, oranges, basket, seen) {
         top += `<g class="t-crown">${crown}${blossoms}</g>${twinkles}`;
     }
     const extra = oranges.length - shown;
-    if (extra > 0) ground += `<text x="${MID}" y="${GROUND + 22}" class="t-more" text-anchor="middle">+${extra} more on the grass</text>`;
+    if (extra > 0) ground += `<text x="${MID}" y="${GROUND + 22}" class="t-more" text-anchor="middle">${T('+{n} more on the grass', { n: extra })}</text>`;
 
     // the basket (always there, fuller as the count grows)
     const heap = basket ? Math.min(7, Math.ceil(Math.log2(basket + 1))) : 0;
@@ -129,11 +130,11 @@ function treeSvg(level, frac, oranges, basket, seen) {
         <path d="M-24 -4 H24 L19 16 H-19Z" class="t-basket-body"/>
         <path d="M-22 3 H22 M-20 10 H20" class="t-basket-weave"/>
         <path d="M-17 -4 Q0 -30 17 -4" class="t-basket-handle"/>
-        <text y="34" text-anchor="middle" class="t-count">${basket.toLocaleString('en-US')}</text>
+        <text y="34" text-anchor="middle" class="t-count">${num(basket)}</text>
       </g>`;
 
     return `<svg class="tree-svg${gold ? ' gold' : ''}" viewBox="0 0 400 280" role="img"
-        aria-label="${esc(stage.name)} at level ${level}, ${oranges.length} oranges this week, ${basket} in the basket">
+        aria-label="${esc(T('{stage} at level {n}, {oranges} oranges this week, {basket} in the basket', { stage: stage.name, n: level, oranges: oranges.length, basket }))}">
       <ellipse cx="${MID}" cy="${HILL.cy}" rx="${HILL.rx}" ry="${HILL.ry}" class="t-hill"/>
       ${[[60, 0], [118, 6], [262, 4], [300, -2], [150, 10]].map(([x, d]) => `<path class="t-tuft" d="M${x} ${GROUND + d + 4} l-3 -7 m3 7 l1 -9 m-1 9 l4 -6"/>`).join('')}
       <g class="t-sway" style="transform-origin:${MID}px ${GROUND}px">${top}${fruit}</g>
@@ -157,6 +158,6 @@ function renderTree() {
     const settled = new Set(oranges.filter(t => !(now - (treePopAt[t.id] || 0) < 700)).map(t => t.id));
     $('treeSpot').innerHTML = treeSvg(level, into / need, oranges, basket, settled);
     $('treeInfo').innerHTML = `
-      <span class="tree-stage">${stage.icon} <b>${stage.name}</b>${next ? ` · becomes a ${next.name.toLowerCase()} at level ${next.from}` : ''}</span>
-      <span class="tree-counts"><span>This week <b>${oranges.length}</b> 🍊 on the tree</span><span>Basket <b>${basket.toLocaleString('en-US')}</b> 🧺</span></span>`;
+      <span class="tree-stage">${stage.icon} <b>${stage.name}</b>${next ? ' · ' + T('becomes a {stage} at level {n}', { stage: next.name.toLocaleLowerCase(LOCALE), n: next.from }) : ''}</span>
+      <span class="tree-counts"><span>${T('This week {n} 🍊 on the tree', { n: `<b>${oranges.length}</b>` })}</span><span>${T('Basket {n} 🧺', { n: `<b>${num(basket)}</b>` })}</span></span>`;
 }

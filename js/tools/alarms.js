@@ -4,12 +4,13 @@
 // show as red dots stacked on that notch; click one to remove it.
 // Set them in the hh : mm fields, which type like a digital clock.
 // Uses timer.js (tm, changed, cdLeft, claimRing, ringWait, pad2), dial.js (dialFraction), sounds.js (sfx, alarmVolume).
+// Texts go through i18n.js (T).
 
 // ----- alarms (times left) -----
 // "30 min" / "1 h 10 min" — easier to read than a clock for an alarm label
 function fmtLeft(ms) {
     const m = Math.round(ms / 60000), h = Math.floor(m / 60);
-    return h ? `${h} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`;
+    return h ? (m % 60 ? T('{h} h {m} min', { h, m: m % 60 }) : T('{h} h', { h })) : T('{m} min', { m });
 }
 function addAlarms(list) {
     tm.cd.alarms = [...new Set([...tm.cd.alarms, ...list])].sort((a, b) => b - a);   // in the order they ring
@@ -27,7 +28,7 @@ function checkAlarms() {
     tm.cd.fired.push(...due);
     if (!claimRing(`alarm:${tm.cd.endAt}:${Math.min(...due)}`)) return changed();   // another window rang it
     sfx('chime', { always: true, volume: alarmVolume() });   // like the main alarm, rings even when sound effects are off
-    toast(`⏰ ${fmtLeft(Math.min(...due))} left`, false);
+    toast('⏰ ' + T('{time} left', { time: fmtLeft(Math.min(...due)) }), false);
     $('timerBtn').classList.add('ring'); setTimeout(() => $('timerBtn').classList.remove('ring'), 2000);
     changed();
 }
@@ -47,7 +48,7 @@ function renderAlarms() {
         group.sort((a, b) => b - a);                                    // in the order they ring
         const ang = dialFraction(group[0]) * 2 * Math.PI;
         const x = r => (100 + r * Math.sin(ang)).toFixed(2), y = r => (100 - r * Math.cos(ang)).toFixed(2);
-        const tip = a => `<title>⏰ ${fmtLeft(a)} left — click to remove</title>`;
+        const tip = a => `<title>⏰ ${T('{time} left — click to remove', { time: fmtLeft(a) })}</title>`;
         return `<g class="notch" data-ms="${group[0]}">${tip(group[0])}
             <line class="notch-hit" x1="${x(76)}" y1="${y(76)}" x2="${x(100)}" y2="${y(100)}"></line>
             <line class="notch-mark" x1="${x(78)}" y1="${y(78)}" x2="${x(98)}" y2="${y(98)}"></line></g>` +
@@ -69,9 +70,9 @@ $('cdAlarmsOn').addEventListener('change', e => {
 function alarmFieldsMs() { return ((parseInt($('cdAlarmH').value, 10) || 0) * 60 + (parseInt($('cdAlarmM').value, 10) || 0)) * 60000; }
 function alarmProblem(ms) {
     const limit = tm.cd.running ? cdLeft() : tm.cd.duration;
-    if (ms <= 0) return 'Set a time first';
-    if (ms >= limit) return `That's not inside the timer (${fmtLeft(limit)}${tm.cd.running ? ' left' : ''}) — pick less`;
-    if (tm.cd.alarms.includes(ms)) return 'That alarm is already set';
+    if (ms <= 0) return T('Set a time first');
+    if (ms >= limit) return T(tm.cd.running ? "That's not inside the timer ({time} left) — pick less" : "That's not inside the timer ({time}) — pick less", { time: fmtLeft(limit) });
+    if (tm.cd.alarms.includes(ms)) return T('That alarm is already set');
     return '';
 }
 function submitAlarmInput() {

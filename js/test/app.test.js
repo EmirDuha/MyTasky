@@ -373,6 +373,14 @@ testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, v
     check('⚙ in the header opens Settings', (click('#settingsBtn'), q('#settingsDialog').open));
     check('...showing what is set now (both volumes start at 100%)', q('#setSound').checked && q('#setEffects').checked && q('#setAlarmVol').value === '100' && q('#setAlarmVolOut').textContent === '100%'
         && q('#setMasterVol').value === '100' && q('#setMasterVolOut').textContent === '100%');
+    const langs = qa('#setLang input[type=radio]');
+    eq('language: three round choices, Automatic / English / Türkçe', [...langs].map(r => r.value), ['auto', 'en', 'tr']);
+    check('...Automatic is picked (nothing chosen yet) and says what it means here', langs[0].checked && !langs[1].checked && !langs[2].checked && q('#setLangAuto').textContent === LANGS[browserLang()]);
+    check('...a gear for Automatic and drawn flags for the languages (emoji flags are just letters on Windows)', qa('#setLang .lang-dot svg').length === 3 && !/\p{Regional_Indicator}/u.test(q('#setLang').textContent));
+    check('...each one is a single radio group the keyboard can move through', [...langs].every(r => r.name === 'lang') && q('#setLang').getAttribute('role') === 'radiogroup');
+    state.lang = 'tr'; renderSettings();
+    check('...a chosen language shows as picked', langs[2].checked && !langs[0].checked);
+    delete state.lang; renderSettings();
     // master volume
     typeInto('#setMasterVol', '50'); q('#setMasterVol').dispatchEvent(new Event('change'));
     check('master volume is saved (0–1) and plays a sample', state.masterVolume === 0.5 && masterVolume() === 0.5 && q('#setMasterVolOut').textContent === '50%' && lastSound() === 'done');
@@ -463,9 +471,21 @@ testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, v
     section('English everywhere');
     eq('the date under the title is in English', q('#today').textContent, new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' }));
     const turkish = /[çğıöşüÇĞİÖŞÜ]/;
-    const words = [...document.querySelectorAll('body *')].filter(el => el.children.length === 0 && el.id !== 'list' && !el.closest('#list, #archiveList'))
+    const words = [...document.querySelectorAll('body *')].filter(el => el.children.length === 0 && el.id !== 'list' && !el.closest('#list, #archiveList, #setLang, [translate="no"]'))   // #setLang: "Automatic (Türkçe)" names this computer's language
         .map(el => el.textContent + ' ' + (el.getAttribute('title') || '') + ' ' + (el.getAttribute('placeholder') || ''));
     eq('no Turkish letters in the interface text', words.filter(w => turkish.test(w)), []);
+
+    section('Türkçe');
+    const noTurkish = [...usedTexts].filter(t => TR[t] == null);
+    eq('every text the app showed in these tests (and every text in the page) has a Turkish version', noTurkish, []);
+    const braces = s => (s.match(/\{\w+\}/g) || []).sort().join();
+    eq('...with the same {blanks} to fill in', Object.keys(TR).filter(k => braces(k) !== braces(TR[k])), []);
+    check('the Turkish list is not missing the big ones', TR['Add'] === 'Ekle' && TR['Casual'] === 'Günlük' && TR['Project'] === 'Proje' && TR['Study'] === 'Ders');
+    LANG = 'tr';
+    const trSays = [T('Add'), T('{n} selected', { n: 3 }), Tn(1, '{n} active task', '{n} active tasks'), Tn(5, '{n} active task', '{n} active tasks'), plural(3, 'task'), pctText(50)];
+    LANG = 'en';
+    eq('in Turkish: words, blanks, counts without a plural ending and %50', trSays, ['Ekle', '3 seçildi', '1 aktif görev', '5 aktif görev', '3 görev', '%50']);
+    eq('...and back in English', [T('Add'), plural(3, 'task'), plural(1, 'task'), pctText(50)], ['Add', '3 tasks', '1 task', '50%']);
 
     section('Installable & offline');
     check('the page links its app manifest', q('link[rel="manifest"]')?.getAttribute('href') === 'manifest.webmanifest');
@@ -478,6 +498,9 @@ testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, v
         check('...with 192 / 512 icons and a maskable one', ['192x192 any', '512x512 any', '512x512 maskable'].every(x => sizes.includes(x)), sizes);
         const iconsLoad = await Promise.all((man?.icons || []).map(i => get(i.src)));
         check('...and every icon file exists', iconsLoad.length && iconsLoad.every(Boolean));
+        const shotsLoad = await Promise.all((man?.screenshots || []).map(s => get(s.src)));
+        check('...and its screenshots (wide, for the install window) exist', man?.screenshots?.some(s => s.form_factor === 'wide') && shotsLoad.every(Boolean),
+            (man?.screenshots || []).map((s, i) => s.form_factor + ' ' + s.src + (shotsLoad[i] ? '' : ' (file missing)')).join(', ') || 'the manifest lists no screenshots');
         const swText = await (await get('sw.js'))?.text() || '';
         const listed = [...(swText.match(/const FILES = \[([\s\S]*?)\];/)?.[1] || '').matchAll(/'([^']+)'/g)].map(m => m[1]);
         const loaded = [...qa('link[href], script[src], img[src]')].map(el => el.getAttribute('href') || el.getAttribute('src'))

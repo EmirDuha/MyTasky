@@ -4,6 +4,7 @@
 // Shared with the archive (archive.js) and the calendar (calendar.js).
 // Uses core.js (esc, PRIO, daysBetween, fmtDate, dateKey), categories.js (catColor), files.js (fileSize, fileIcon)
 // and tasks.js (picked, selecting).
+// Texts go through i18n.js (T).
 
 // ----- tags -----
 function prioTag(prio) { return prio ? `<span class="tag prio prio-${prio}">${PRIO[prio]}</span>` : ''; }
@@ -14,16 +15,16 @@ function subsTag(t) {
 // 📝 when the task has a note, 📎 n when it has attachments
 function extrasTags(t) {
     const n = (t.files || []).length;
-    return (t.note ? '<span class="tag" title="Has a note">📝</span>' : '') + (n ? `<span class="tag" title="Attachments">📎 ${n}</span>` : '');
+    return (t.note ? `<span class="tag" title="${T('Has a note')}">📝</span>` : '') + (n ? `<span class="tag" title="${T('Attachments')}">📎 ${n}</span>` : '');
 }
 // 'Today', 'Tomorrow', '3 days late', weekday or date — plus a style class
 function fmtDue(due) {
     if (!due) return null;
     const diff = daysBetween(dateKey(), due);
-    if (diff === 0) return ['Today', 'today'];
-    if (diff === 1) return ['Tomorrow', ''];
-    if (diff === -1) return ['Yesterday', 'late'];
-    if (diff < 0) return [-diff + ' days late', 'late'];
+    if (diff === 0) return [T('Today'), 'today'];
+    if (diff === 1) return [T('Tomorrow'), ''];
+    if (diff === -1) return [T('Yesterday'), 'late'];
+    if (diff < 0) return [T('{n} days late', { n: -diff }), 'late'];
     if (diff < 7) return [fmtDate(due, { weekday: 'long' }), ''];
     return [fmtDate(due, { day: 'numeric', month: 'short' }), ''];
 }
@@ -42,15 +43,15 @@ function matchesQuery(t, q) {
 function taskCard(t) {
     if (selecting) return pickCard(t);
     return `<li class="task ${t.done ? 'done' : ''}" draggable="true" data-id="${t.id}" style="--c:${catColor(t.cat)}">
-      <button class="check" data-a="toggle" title="Toggle">${t.done ? '✓' : ''}</button>
+      <button class="check" data-a="toggle" title="${T('Done / not done')}">${t.done ? '✓' : ''}</button>
       <div class="body">
         <div class="title">${esc(t.title)}</div>
         <div class="meta">${cardMeta(t)}</div>
       </div>
-      <button class="chev ${t.open ? 'open' : ''} ${hasDetails(t) ? 'has' : ''}" data-a="open" title="Subtasks, notes & files"><i></i></button>
+      <button class="chev ${t.open ? 'open' : ''} ${hasDetails(t) ? 'has' : ''}" data-a="open" title="${T('Subtasks, notes & files')}"><i></i></button>
       <div class="actions">
-        <button class="act" data-a="prio" title="Change Priority">⚑</button>
-        <button class="act" data-a="del" title="Delete">🗑</button>
+        <button class="act" data-a="prio" title="${T('Change priority')}">⚑</button>
+        <button class="act" data-a="del" title="${T('Delete')}">🗑</button>
       </div>
     </li>${t.open ? subsPanel(t) : ''}`;
 }
@@ -73,22 +74,22 @@ function subsPanel(t) {
     return `<li class="subs" data-id="${t.id}" style="--c:${catColor(t.cat)}">
       <ul class="sub-list">${(t.subs || []).map(s => `
         <li class="sub ${s.done ? 'done' : ''}" data-sid="${s.id}">
-          <button class="check sm" data-a="subtoggle" title="Toggle">${s.done ? '✓' : ''}</button>
+          <button class="check sm" data-a="subtoggle" title="${T('Done / not done')}">${s.done ? '✓' : ''}</button>
           <div class="title">${esc(s.title)}</div>
-          <button class="act" data-a="subdel" title="Delete subtask">✕</button>
+          <button class="act" data-a="subdel" title="${T('Delete subtask')}">✕</button>
         </li>`).join('')}
       </ul>
-      <form class="sub-add"><input type="text" name="subtask" placeholder="+ Add a subtask..." maxlength="200"></form>
+      <form class="sub-add"><input type="text" name="subtask" placeholder="${T('+ Add a subtask...')}" maxlength="200"></form>
       <div class="extras">
-        <textarea class="note-input" name="note" rows="1" placeholder="📝 Add a note...">${esc(t.note || '')}</textarea>
+        <textarea class="note-input" name="note" rows="1" placeholder="${T('📝 Add a note...')}">${esc(t.note || '')}</textarea>
         <div class="files">${(t.files || []).map(f => `
           <span class="file-item">
-            <button type="button" class="file-chip" data-a="fileopen" data-fid="${f.id}" title="Open">
+            <button type="button" class="file-chip" data-a="fileopen" data-fid="${f.id}" title="${T('Open')}">
               ${fileIcon(f)} <span>${esc(f.name)}</span><small>${fileSize(f.size)}</small>
             </button>
-            <button type="button" class="act" data-a="filedel" data-fid="${f.id}" title="Remove file">✕</button>
+            <button type="button" class="act" data-a="filedel" data-fid="${f.id}" title="${T('Remove file')}">✕</button>
           </span>`).join('')}
-          <button type="button" class="attach-btn" data-a="attach" title="Images, PDF, text, audio, PowerPoint, Word or Excel (up to 50 MB)">📎 Attach a file</button>
+          <button type="button" class="attach-btn" data-a="attach" title="${T('Images, PDF, text, audio, PowerPoint, Word or Excel (up to 50 MB)')}">${T('📎 Attach a file')}</button>
         </div>
       </div>
     </li>`;
@@ -102,8 +103,8 @@ function archiveCard(t) {
         <div class="meta">${subsTag(t)}${prioTag(t.prio)}${extrasTags(t)}</div>
       </div>
       <div class="actions">
-        <button class="restore-btn" data-a="restore" title="Back to tasks">↺ Restore</button>
-        <button class="act" data-a="purge" title="Delete forever">🗑</button>
+        <button class="restore-btn" data-a="restore" title="${T('Back to tasks')}">${T('↺ Restore')}</button>
+        <button class="act" data-a="purge" title="${T('Delete forever')}">🗑</button>
       </div>
     </li>`;
 }

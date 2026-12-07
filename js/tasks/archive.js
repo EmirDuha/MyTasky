@@ -3,25 +3,26 @@
 // Uses core.js (state, $, commit, toast, renderers, emptyState, daysBetween, fmtDate), cards.js (archiveCard,
 // matchesQuery), actions.js (setDone), effects.js (breakAll), files.js (deleteFilesOf), modal.js (askConfirm)
 // and progress.js (bankTasks).
+// Texts go through i18n.js (T, Tn).
 
 let archiveQuery = '';
 
 function dayLabel(ts) {
     const days = daysBetween(new Date(ts), new Date());
-    return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : fmtDate(ts, { weekday: 'short', day: 'numeric', month: 'short' });
+    return days === 0 ? T('Today') : days === 1 ? T('Yesterday') : fmtDate(ts, { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 function renderArchive() {
     const all = state.archive;
     $('archiveBadge').textContent = all.length || '';
-    $('archiveCount').textContent = all.length ? `${all.length} archived tasks` : '';
+    $('archiveCount').textContent = all.length ? Tn(all.length, '{n} archived task', '{n} archived tasks') : '';
     $('emptyArchive').style.visibility = all.length ? 'visible' : 'hidden';
 
     const q = archiveQuery.toLowerCase();
     const items = all.filter(t => matchesQuery(t, q));
     const list = $('archiveList');
     if (!items.length) {
-        list.innerHTML = emptyState('archive.svg', q ? 'Nothing in the archive matches your search.' : 'Archive is empty. Completed tasks you send here will show up.');
+        list.innerHTML = emptyState('archive.svg', T(q ? 'Nothing in the archive matches your search.' : 'Archive is empty. Completed tasks you send here will show up.'));
         return;
     }
 
@@ -48,18 +49,18 @@ $('archiveList').addEventListener('click', async e => {
         delete t.archivedAt;
         setDone(t, false);              // comes back as an active task
         state.tasks.unshift(t);
-        commit(); toast('Task restored to your list', false);
+        commit(); toast(T('Task restored to your list'), false);
     }
     if (btn.dataset.a === 'purge') {
-        if (!await askConfirm(`"${t.title}" will be gone for good, with its files.`, { title: 'Delete forever?', ok: 'Delete', danger: true, from: btn })) return;
+        if (!await askConfirm(T('"{name}" will be gone for good, with its files.', { name: t.title }), { title: T('Delete forever?'), ok: T('Delete'), danger: true, from: btn })) return;
         sfx('crack');
         breakAll([btn.closest('li.task')], 0).then(() => { state.archive = state.archive.filter(x => x !== t); bankTasks([t]); commit(); deleteFilesOf([t]); });
     }
 });
 
 $('emptyArchive').addEventListener('click', async () => {
-    if (!await askConfirm(`All ${state.archive.length} archived tasks will be deleted for good. This can't be undone.`,
-        { title: 'Empty the archive?', ok: 'Delete all', danger: true, from: $('emptyArchive') })) return;
+    if (!await askConfirm(Tn(state.archive.length, "The archived task will be deleted for good. This can't be undone.", "All {n} archived tasks will be deleted for good. This can't be undone."),
+        { title: T('Empty the archive?'), ok: T('Delete all'), danger: true, from: $('emptyArchive') })) return;
     sfx('crack');
     breakAll(document.querySelectorAll('#archiveList li.task')).then(() => { const gone = state.archive; state.archive = []; bankTasks(gone); commit(); deleteFilesOf(gone); });
 });

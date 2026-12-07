@@ -5,6 +5,7 @@
 // Saved separately from tasks under its own key.
 // The dial → dial.js · alarms at times left → alarms.js (both loaded before this file).
 // Uses core.js ($, storageWrite, uid), effects.js (wireDialog), modal.js (showNotice) and sounds.js (sfx).
+// Texts go through i18n.js (T).
 
 const TIMER_KEY = 'MyTasky.timer';
 const PRESETS = [10, 30, 60];          // minutes (any other time can be typed into the clock)
@@ -101,12 +102,12 @@ function cdFinish() {
     playAlarm();
     $('timerBtn').classList.add('ring');
     setTimeout(() => $('timerBtn').classList.remove('ring'), 2400);
-    showNotice(`Your ${fmtMinutes(tm.cd.duration)} timer is done.`,
-        { title: "Time's up!", icon: '⏰', ok: 'OK', from: $('timerDialog').open ? $('cdStart') : $('timerBtn') });
+    showNotice(T('Your {len} timer is done.', { len: fmtMinutes(tm.cd.duration) }),
+        { title: T("Time's up!"), icon: '⏰', ok: T('OK'), from: $('timerDialog').open ? $('cdStart') : $('timerBtn') });
 }
 function fmtMinutes(ms) {
     const m = Math.round(ms / 60000);
-    return ms < 60000 ? `${Math.round(ms / 1000)}-second` : m >= 60 && m % 60 === 0 ? `${m / 60}-hour` : `${m}-minute`;
+    return ms < 60000 ? T('{n}-second', { n: Math.round(ms / 1000) }) : m >= 60 && m % 60 === 0 ? T('{n}-hour', { n: m / 60 }) : T('{n}-minute', { n: m });
 }
 
 // ----- sound: the alarm rings even when sound effects are switched off (sounds.js) -----
@@ -124,12 +125,12 @@ function renderTimer() {
     // stopwatch
     const el = swElapsed();
     $('swDisplay').innerHTML = fmtClock(el, true);
-    $('swStart').textContent = tm.sw.running ? 'Pause' : el ? 'Resume' : 'Start';
+    $('swStart').textContent = T(tm.sw.running ? 'Pause' : el ? 'Resume' : 'Start');
     $('swLap').disabled = !tm.sw.running;
     $('swReset').disabled = !el;
     setHTML($('swLaps'), tm.sw.laps.map((total, i) => {
         const split = total - (tm.sw.laps[i + 1] || 0), n = tm.sw.laps.length - i;
-        return `<li><span>Lap ${n}</span><b>${plain(fmtClock(split, true))}</b><small>${plain(fmtClock(total, true))}</small></li>`;
+        return `<li><span>${T('Lap {n}', { n })}</span><b>${plain(fmtClock(split, true))}</b><small>${plain(fmtClock(total, true))}</small></li>`;
     }).join(''));
 
     // countdown
@@ -144,7 +145,7 @@ function renderTimer() {
     drawDial(dialShown());
     $('cdDial').classList.toggle('locked', tm.cd.running);
     $('cdHint').style.visibility = idle ? 'visible' : 'hidden';   // keeps its space, so nothing jumps
-    $('cdStart').textContent = tm.cd.running ? 'Pause' : idle ? 'Start' : left > 0 ? 'Resume' : 'Restart';
+    $('cdStart').textContent = T(tm.cd.running ? 'Pause' : idle ? 'Start' : left > 0 ? 'Resume' : 'Restart');
     $('cdStart').disabled = !tm.cd.duration;
     $('cdReset').disabled = idle;
     renderAlarms();
@@ -197,6 +198,6 @@ $('timerDialog').addEventListener('keydown', e => {
 
 wireDialog($('timerDialog'), { openBtn: $('timerBtn'), closeBtn: $('timerClose'), onOpen: renderTimer });
 
-$('cdPresets').innerHTML = PRESETS.map(m => `<button type="button" class="preset" data-min="${m}">${m < 60 ? m + ' min' : m / 60 + ' h'}</button>`).join('');
+$('cdPresets').innerHTML = PRESETS.map(m => `<button type="button" class="preset" data-min="${m}">${m < 60 ? T('{m} min', { m }) : T('{h} h', { h: m / 60 })}</button>`).join('');
 renderTimer();
 requestAnimationFrame(tick);

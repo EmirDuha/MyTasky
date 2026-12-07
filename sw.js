@@ -11,12 +11,12 @@
 // is missing here the app won't open offline; if a listed file doesn't exist, nothing gets kept.
 // Bump CACHE when you rename or remove files, so old copies are thrown away.
 
-const CACHE = 'mytasky-v1';
+const CACHE = 'mytasky-v3';
 const FILES = [
     './', 'index.html', 'privacy.html', 'manifest.webmanifest',
     'css/base.css', 'css/tasks.css', 'css/routines.css', 'css/stats.css', 'css/progress.css',
     'css/effects.css', 'css/dialogs.css', 'css/tools.css', 'css/mobile.css',
-    'js/core/effects.js', 'js/core/core.js', 'js/core/modal.js', 'js/core/sounds.js',
+    'js/core/effects.js', 'js/core/lang-tr.js', 'js/core/i18n.js', 'js/core/core.js', 'js/core/modal.js', 'js/core/sounds.js',
     'js/core/backup.js', 'js/core/settings.js', 'js/core/main.js',
     'js/tasks/files.js', 'js/tasks/categories.js', 'js/tasks/cards.js', 'js/tasks/tasks.js',
     'js/tasks/actions.js', 'js/tasks/bulk.js', 'js/tasks/archive.js',

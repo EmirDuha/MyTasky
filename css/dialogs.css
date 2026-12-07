@@ -80,6 +80,22 @@ label.set-row{cursor:pointer}
 .set-vol input[type=range]{flex:1;min-width:0;accent-color:var(--orange);cursor:pointer}
 .set-vol output{min-width:40px;font-size:12.5px;font-weight:700;color:var(--orange-dark);text-align:right}
 .set-btns{display:flex;gap:6px}
+/* language: three round choices (radio buttons in disguise) — a gear for Automatic, then the flags */
+.lang-pick{display:flex;gap:14px;flex:1 1 100%;justify-content:center;padding-top:4px}
+.lang-opt{display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;min-width:74px;text-align:center}
+.lang-opt input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+.lang-dot{width:50px;height:50px;border-radius:50%;overflow:hidden;display:grid;place-items:center;
+  border:2px solid var(--line);box-shadow:0 0 0 3px transparent;transition:box-shadow .15s,border-color .15s,transform .15s}
+.lang-dot svg{width:100%;height:100%;display:block}
+.lang-auto{background:var(--orange-softer);color:var(--orange-dark)}
+.lang-auto svg{width:62%;height:62%;transition:transform .5s}
+.lang-opt:hover .lang-dot{transform:scale(1.06)}
+.lang-opt:hover .lang-auto svg{transform:rotate(60deg)}
+.lang-opt input:checked + .lang-dot{border-color:var(--card);box-shadow:0 0 0 3px var(--orange)}
+.lang-opt input:focus-visible + .lang-dot{outline:2px dashed var(--orange-dark);outline-offset:5px}
+.lang-name{font-size:13px;font-weight:700}
+.lang-opt input:checked ~ .lang-name{color:var(--orange-dark)}
+.lang-opt small{font-size:11px;color:var(--muted);margin-top:-4px}
 .set-foot{margin:6px 0 0;font-size:12px;color:var(--muted);text-align:center}
 .set-foot a{color:var(--orange-dark);font-weight:700}
 .set-btn{

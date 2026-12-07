@@ -5,19 +5,20 @@
 // Images, PDFs, text and audio are shown in the preview; Office files can only be downloaded
 // (browsers can't show them) and open in PowerPoint / Word / Excel.
 // Uses core.js (state, $, KEY, uid, commit, downloadFile), effects.js (popOpen, wireDialog) and modal.js (askConfirm, showNotice).
+// Texts go through i18n.js (T).
 
 const FILE_DB = 'MyTasky.files', FILE_STORE = 'files';
 const FILE_MAX = 50 * 1024 * 1024;   // 50 MB per file
 const OFFICE = 'application/vnd.openxmlformats-officedocument.';
 // what can be attached: kind (how it is previewed), its icon, and each extension with its file type
 const FILE_KINDS = [
-    { kind: 'image', icon: '🖼', label: 'images (PNG, JPG, WEBP, GIF, AVIF)',
+    { kind: 'image', icon: '🖼', label: T('images (PNG, JPG, WEBP, GIF, AVIF)'),
       ext: { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif' } },
-    { kind: 'pdf', icon: '📄', label: 'PDF files', ext: { pdf: 'application/pdf' } },
-    { kind: 'text', icon: '🗒', label: 'text (TXT, MD)', ext: { txt: 'text/plain', md: 'text/markdown' } },
-    { kind: 'audio', icon: '🎵', label: 'audio (MP3, M4A, WAV, OGG)',
+    { kind: 'pdf', icon: '📄', label: T('PDF files'), ext: { pdf: 'application/pdf' } },
+    { kind: 'text', icon: '🗒', label: T('text (TXT, MD)'), ext: { txt: 'text/plain', md: 'text/markdown' } },
+    { kind: 'audio', icon: '🎵', label: T('audio (MP3, M4A, WAV, OGG)'),
       ext: { mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg' } },
-    { kind: 'office', icon: '📊', label: 'PowerPoint, Word, Excel (PPTX, DOCX, XLSX)',
+    { kind: 'office', icon: '📊', label: T('PowerPoint, Word, Excel (PPTX, DOCX, XLSX)'),
       ext: { pptx: OFFICE + 'presentationml.presentation', docx: OFFICE + 'wordprocessingml.document', xlsx: OFFICE + 'spreadsheetml.sheet' },
       icons: { pptx: '📽', docx: '📘', xlsx: '📊' } },
 ];
@@ -76,15 +77,15 @@ async function addFiles(t, files, from) {
     commit();
     // one message listing everything that couldn't be attached
     const problems = [
-        bad.length && `These files can't be attached:\n${bad.map(f => f.name).join('\n')}\n\nYou can attach:\n${FILE_KINDS.map(k => '• ' + k.label).join('\n')}`,
-        big.length && `These files are larger than 50 MB:\n${big.map(f => f.name).join('\n')}`,
-        failed.length && `These files could not be saved:\n${failed.map(f => f.name).join('\n')}`
+        bad.length && `${T("These files can't be attached:")}\n${bad.map(f => f.name).join('\n')}\n\n${T('You can attach:')}\n${FILE_KINDS.map(k => '• ' + k.label).join('\n')}`,
+        big.length && `${T('These files are larger than 50 MB:')}\n${big.map(f => f.name).join('\n')}`,
+        failed.length && `${T('These files could not be saved:')}\n${failed.map(f => f.name).join('\n')}`
     ].filter(Boolean);
-    if (problems.length) showNotice(problems.join('\n\n'), { title: 'Some files were not attached', icon: '📎', from });
+    if (problems.length) showNotice(problems.join('\n\n'), { title: T('Some files were not attached'), icon: '📎', from });
 }
 
 async function removeFile(t, f, from) {
-    if (!await askConfirm(`"${f.name}" will be removed from this task.`, { title: 'Remove file?', ok: 'Remove', danger: true, from })) return;
+    if (!await askConfirm(T('"{name}" will be removed from this task.', { name: f.name }), { title: T('Remove file?'), ok: T('Remove'), danger: true, from })) return;
     t.files = t.files.filter(x => x !== f);
     deleteFile(f.id).catch(() => { });
     commit();
@@ -100,7 +101,7 @@ function clearPreview() {
 async function openFile(f, from) {
     let blob;
     try { blob = await getFile(f.id); } catch (e) { }
-    if (!blob) return showNotice(`"${f.name}" could not be found. It may have been saved in another browser.`, { title: 'File not found', icon: '📄', from });
+    if (!blob) return showNotice(T('"{name}" could not be found. It may have been saved in another browser.', { name: f.name }), { title: T('File not found'), icon: '📄', from });
     clearPreview();                                  // the previous file, if its preview is still closing
     previewFile = f; previewUrl = URL.createObjectURL(blob);
     $('fileName').textContent = f.name;
@@ -111,7 +112,7 @@ async function openFile(f, from) {
     else if (kind === 'text') {
         const text = await blob.text(), MAX = 200000;
         view.innerHTML = `<pre class="file-text"></pre>`;
-        view.firstChild.textContent = text.length > MAX ? text.slice(0, MAX) + '\n\n… (the rest is in the file: download it to see everything)' : text;
+        view.firstChild.textContent = text.length > MAX ? text.slice(0, MAX) + '\n\n… ' + T('(the rest is in the file: download it to see everything)') : text;
     }
     else view.innerHTML = `
         <div class="file-card">
@@ -119,8 +120,8 @@ async function openFile(f, from) {
           <b>${esc(f.name)}</b><small>${fileSize(f.size)}</small>
           ${kind === 'audio'
             ? `<audio controls src="${previewUrl}"></audio>`
-            : `<p>This file can't be shown here. Download it to open it in ${{ pptx: 'PowerPoint', docx: 'Word', xlsx: 'Excel' }[extOf(f.name)] || 'its app'}.</p>
-               <button type="button" class="add-btn" id="fileCardDownload">⬇ Download</button>`}
+            : `<p>${T("This file can't be shown here. Download it to open it in {app}.", { app: { pptx: 'PowerPoint', docx: 'Word', xlsx: 'Excel' }[extOf(f.name)] || T('its app') })}</p>
+               <button type="button" class="add-btn" id="fileCardDownload">${T('⬇ Download')}</button>`}
         </div>`;
     popOpen($('fileDialog'), from);
 }

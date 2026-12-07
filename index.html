@@ -38,7 +38,7 @@
                 <img class="logo" src="img/logo.svg" alt="MyTasky logo">
                 <div>
                     <div class="title-row">
-                        <h1>MyTasky</h1>
+                        <h1 translate="no">MyTasky</h1>
                         <button class="lvl-badge" id="lvlBadge" title="Your level">Lv 1</button>
                     </div>
                     <div class="date" id="today"></div>
@@ -244,6 +244,31 @@
             </section>
 
             <section class="set-group">
+                <h4>Language</h4>
+                <div class="set-row">
+                    <span class="set-text"><b>Language</b><small>The app reloads in the new language</small></span>
+                    <div id="setLang" class="lang-pick" role="radiogroup" aria-label="Language">
+                        <label class="lang-opt">
+                            <input type="radio" name="lang" value="auto">
+                            <span class="lang-dot lang-auto"><svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="8.6" fill="none" stroke="currentColor" stroke-width="3.6" stroke-dasharray="3.38 3.38"/><circle r="6.2" fill="none" stroke="currentColor" stroke-width="3.4"/></svg></span>
+                            <span class="lang-name">Automatic</span>
+                            <small id="setLangAuto" translate="no"></small>
+                        </label>
+                        <label class="lang-opt">
+                            <input type="radio" name="lang" value="en">
+                            <span class="lang-dot"><svg viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><clipPath id="ukClip"><path d="M30,15h30v15zv15h-30zh-30v-15zv-15h30z"/></clipPath><path d="M0,0v30h60v-30z" fill="#012169"/><path d="M0,0L60,30M60,0L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0L60,30M60,0L0,30" clip-path="url(#ukClip)" stroke="#C8102E" stroke-width="4"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6"/></svg></span>
+                            <span class="lang-name" translate="no">English</span>
+                        </label>
+                        <label class="lang-opt">
+                            <input type="radio" name="lang" value="tr">
+                            <span class="lang-dot"><svg viewBox="134.5 90 620 620" aria-hidden="true"><rect width="1200" height="800" fill="#E30A17"/><circle cx="425" cy="400" r="200" fill="#fff"/><circle cx="475" cy="400" r="160" fill="#E30A17"/><polygon fill="#fff" points="483,400 552,378 552,305 595,364 664,341 622,400 664,459 595,436 552,495 552,422"/></svg></span>
+                            <span class="lang-name" translate="no">Türkçe</span>
+                        </label>
+                    </div>
+                </div>
+            </section>
+
+            <section class="set-group">
                 <h4>Data</h4>
                 <div class="set-row">
                     <span class="set-text"><b>Backup</b><small>Save everything to a file, or bring a saved file back</small></span>
@@ -424,8 +449,10 @@
 
     <!-- SCRIPTS -->
 
-    <!-- js/core: state & saving, effects, pop-ups, sounds, backup, settings, start-up -->
+    <!-- js/core: effects, languages, state & saving, pop-ups, sounds, backup, settings, start-up -->
     <script src="js/core/effects.js"></script>
+    <script src="js/core/lang-tr.js"></script>
+    <script src="js/core/i18n.js"></script>
     <script src="js/core/core.js"></script>
     <script src="js/core/modal.js"></script>
     <script src="js/core/sounds.js"></script>

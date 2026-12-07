@@ -9,8 +9,9 @@
 //   { tasks, idx }                  deleted — put back at their old places
 //   { tasks, idx, archived: true }  sent to the archive — taken out of it again
 //   { prev: [[task, copy]] }        changed in bulk — each task gets its old copy back (also with the above)
-// Uses core.js (state, commit, toast, plural, dateKey), effects.js (breakAll, celebrate), sounds.js (sfx)
+// Uses core.js (state, commit, toast, dateKey), effects.js (breakAll, celebrate), sounds.js (sfx)
 // and progress.js (bankTasks).
+// Texts go through i18n.js (T, plural).
 
 let lastUndo = null;
 
@@ -25,7 +26,7 @@ function doneSound(done, from, changed = []) {
     const dueNow = x => x.due && x.due <= dateKey();
     if (state.tasks.every(x => x.done)) { sfx('confetti'); sfx('cheer'); celebrate(from, 'big'); }
     else if (changed.some(dueNow) && state.tasks.filter(dueNow).every(x => x.done)) {
-        sfx('yay'); celebrate(from, 'small'); toast("That's everything for today! 🎉", false);
+        sfx('yay'); celebrate(from, 'small'); toast(T("That's everything for today! 🎉"), false);
     }
     else { sfx('done'); celebrate(from, 'tiny'); }
 }
@@ -44,7 +45,7 @@ async function deleteTasks(tasks, cards, { stagger = 70, message } = {}) {
     state.tasks = state.tasks.filter(t => !gone.includes(t));
     lastUndo = { tasks: gone, idx };
     bankTasks(gone);                      // their XP stays earned
-    commit(); toast(message || `${plural(gone.length, 'task')} deleted`);
+    commit(); toast(message || T('{n} deleted', { n: plural(gone.length, 'task') }));
 }
 
 // the archive holds finished tasks: unfinished ones are ticked off on the way in (prev keeps how they were)
@@ -57,7 +58,7 @@ function archiveTasks(tasks) {
     state.archive = [...tasks, ...state.archive];
     lastUndo = { tasks, idx, archived: true, prev };
     sfx('whoosh');
-    commit(); toast(`${plural(tasks.length, 'task')} sent to archive`);
+    commit(); toast(T('{n} sent to archive', { n: plural(tasks.length, 'task') }));
 }
 
 // "Send to Archive" at the bottom: every finished task

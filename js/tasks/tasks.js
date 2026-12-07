@@ -4,6 +4,7 @@
 // Card HTML → cards.js · tick / delete / archive / undo → actions.js · select mode → bulk.js
 // Uses core.js, categories.js (renderCategorySelect, dot), files.js (pickFiles, openFile, removeFile),
 // effects.js (breakCard), sounds.js (sfx).
+// Texts go through i18n.js (T, Tn).
 
 let filter = 'all',   // 'all' or a priority number as string ('3', '2', '1', '0')
     catFilter = 'All',
@@ -43,20 +44,20 @@ function renderChips() {
     const used = ['All', ...Object.keys(state.catColors).filter(c => state.tasks.some(t => t.cat === c))];
     if (!used.includes(catFilter)) catFilter = 'All';
     $('chips').innerHTML = used.length > 2 ? used.map(c =>
-        `<button class="chip ${c === catFilter ? 'on' : ''}" data-c="${esc(c)}">${c === 'All' ? '' : dot(c)}${esc(c)}</button>`).join('') : '';
+        `<button class="chip ${c === catFilter ? 'on' : ''}" data-c="${esc(c)}">${c === 'All' ? T('All') : dot(c) + esc(c)}</button>`).join('') : '';
 }
 
 // the orange card on top: greeting, how many are left, progress bar
 function renderSummary() {
     const total = state.tasks.length, done = state.tasks.filter(t => t.done).length, left = total - done;
-    $('progressText').textContent = `${done} / ${total} completed`;
+    $('progressText').textContent = T('{done} / {total} completed', { done, total });
     $('barFill').style.width = total ? (done / total * 100) + '%' : '0%';
-    $('greet').textContent = total === 0 ? 'Nothing to see here...' :
-        left === 0 ? 'All done, congratulations! 🎉' : greeting() + ` — ${left} tasks remaining`;
-    $('leftText').textContent = left ? `${left} active tasks` : '';
+    $('greet').textContent = total === 0 ? T('Nothing to see here...') :
+        left === 0 ? T('All done, congratulations! 🎉') : greeting() + ' — ' + Tn(left, '{n} task remaining', '{n} tasks remaining');
+    $('leftText').textContent = left ? Tn(left, '{n} active task', '{n} active tasks') : '';
     $('archiveDone').style.visibility = done ? 'visible' : 'hidden';
 }
-function greeting() { const h = new Date().getHours(); return h < 6 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good day' : 'Good evening'; }
+function greeting() { const h = new Date().getHours(); return T(h < 6 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good day' : 'Good evening'); }
 
 function renderList() {
     const q = query.toLowerCase();
@@ -68,7 +69,7 @@ function renderList() {
     visibleIds = items.map(t => t.id);
     picked.forEach(id => { if (!visibleIds.includes(id)) picked.delete(id); });   // only what you can see stays picked
     $('list').innerHTML = items.length ? items.map(taskCard).join('') :
-        emptyState('🧡', q ? 'No tasks match your search.' : filter !== 'all' ? 'No tasks with this priority.' : 'Nothing to do, so add some!');
+        emptyState('🧡', T(q ? 'No tasks match your search.' : filter !== 'all' ? 'No tasks with this priority.' : 'Nothing to do, so add some!'));
     document.querySelectorAll('#list .note-input').forEach(growNote);
 }
 
@@ -104,7 +105,7 @@ $('list').addEventListener('click', e => {
         case 'del': {
             const card = btn.closest('li.task'), panel = card.nextElementSibling;
             deleteTasks([t], [card, panel && panel.classList.contains('subs') ? panel : null].filter(Boolean),
-                { stagger: 0, message: 'Task deleted' });
+                { stagger: 0, message: T('Task deleted') });
             break;
         }
         case 'attach': pickFiles(t, btn); break;

@@ -5,6 +5,7 @@
 // The buttons live in ⚙ Settings → Data (settings.js) and in the bar itself.
 // Uses core.js (state, $, commit, save, storageWrite, storageBroken, downloadFile, dateKey, DAY, renderers),
 // modal.js (askConfirm, showNotice) and paint.js (padStrokes, padPast, padFuture, savePaint).
+// Texts go through i18n.js (T, plural).
 
 // ----- download: one JSON file with tasks, archive, routines, categories, progress, settings + scratchpad -----
 function downloadBackup() {
@@ -22,15 +23,15 @@ $('importFile').addEventListener('change', async e => {
     try {
         const data = JSON.parse(await f.text());
         if (!Array.isArray(data.tasks)) throw 0;
-        const ok = await askConfirm(`${data.tasks.length} tasks will be loaded and everything here will be replaced.`,
-            { title: 'Load this backup?', icon: '⬆', ok: 'Replace', danger: true, from: $('setLoad') });
+        const ok = await askConfirm(T('{n} will be loaded and everything here will be replaced.', { n: plural(data.tasks.length, 'task') }),
+            { title: T('Load this backup?'), icon: '⬆', ok: T('Replace'), danger: true, from: $('setLoad') });
         if (ok) {
             if (Array.isArray(data.scratchpad)) { padStrokes = data.scratchpad; padPast = []; padFuture = []; savePaint(); }
             delete data.scratchpad;
             data.rev = state.rev || 0;   // continue this window's save count (the file's may be older)
             state = data; commit();
         }
-    } catch (err) { showNotice('This file is not a MyTasky backup, or it is damaged.', { title: "Couldn't load backup", from: $('setLoad') }); }
+    } catch (err) { showNotice(T('This file is not a MyTasky backup, or it is damaged.'), { title: T("Couldn't load backup"), from: $('setLoad') }); }
     e.target.value = '';
 });
 
@@ -46,12 +47,12 @@ function renderSaveBar() {
     const bar = $('saveBar');
     if (storageBroken) {
         bar.className = 'save-bar danger';
-        $('saveBarText').textContent = "⚠️ Changes aren't being saved — your browser storage is full.";
+        $('saveBarText').textContent = T("⚠️ Changes aren't being saved — your browser storage is full.");
         $('saveBarLater').hidden = true;
     } else if (backupDue()) {
         const days = Math.floor((Date.now() - (state.lastBackup || state.backupSince)) / DAY);
         bar.className = 'save-bar';
-        $('saveBarText').textContent = state.lastBackup ? `💾 It's been ${days} days since your last backup.` : "💾 You haven't made a backup yet.";
+        $('saveBarText').textContent = state.lastBackup ? T("💾 It's been {n} days since your last backup.", { n: days }) : T("💾 You haven't made a backup yet.");
         $('saveBarLater').hidden = false;
     } else { bar.hidden = true; return; }
     bar.hidden = false;

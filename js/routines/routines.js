@@ -3,6 +3,7 @@
 // state.routines = [{ id, title, created: 'YYYY-MM-DD', done: { 'YYYY-MM-DD': true } }]
 // Uses core.js (state, $, esc, uid, commit, renderers, dateKey, mondayIndex, WEEKDAYS, editInline)
 // and effects.js (breakAll).
+// Texts go through i18n.js (T).
 
 let weekOffset = 0; // 0 = this week, -1 = last week, ...
 
@@ -22,6 +23,8 @@ function dayState(r, key, today) {
     return r.done[key] ? 'done' : 'missed';
 }
 const isDone = s => s === 'done' || s === 'marked';
+// how each day is described when you hover it
+const DAY_WORDS = { done: T('done'), marked: T('done'), missed: T('missed'), open: T('not done yet'), future: T('still to come'), none: T('before this routine') };
 
 // done / missed since the routine was created (today counts only once it's done)
 function allTimeStats(r) {
@@ -54,17 +57,17 @@ function renderRoutines() {
     const fmt = d => fmtDate(d, { day: 'numeric', month: 'short' });
 
     $('routineBadge').textContent = state.routines.filter(r => dayState(r, today, today) === 'open').length || '';
-    $('weekLabel').textContent = `${fmt(days[0])} – ${fmt(days[6])}` + (weekOffset === 0 ? ' · This week' : '');
+    $('weekLabel').textContent = `${fmt(days[0])} – ${fmt(days[6])}` + (weekOffset === 0 ? ' · ' + T('This week') : '');
     $('weekNext').disabled = weekOffset >= 0;
 
     if (!state.routines.length) {
-        $('routineGrid').innerHTML = emptyState('routine.svg', 'No routines yet. Add something you want to do every day!');
+        $('routineGrid').innerHTML = emptyState('routine.svg', T('No routines yet. Add something you want to do every day!'));
         return;
     }
 
     const head = `<div class="r-row r-head"><span></span>${days.map((d, i) =>
         `<span class="r-day ${keys[i] === today ? 'today' : ''}"><b>${WEEKDAYS[i]}</b><small>${d.getDate()}</small></span>`).join('')}
-        <span class="r-score">Week</span></div>`;
+        <span class="r-score">${T('Week')}</span></div>`;
 
     const rows = state.routines.map(r => {
         const states = keys.map(k => dayState(r, k, today));
@@ -73,14 +76,14 @@ function renderRoutines() {
         const all = allTimeStats(r), streak = streaks(r);
         const cells = keys.map((k, i) => {
             const s = states[i], off = s !== 'open' && s !== 'marked'; // only today is clickable
-            return `<button class="r-dot ${s}" data-day="${k}" ${off ? 'disabled' : ''} title="${WEEKDAYS[i]} · ${s}">${isDone(s) ? '✓' : ''}</button>`;
+            return `<button class="r-dot ${s}" data-day="${k}" ${off ? 'disabled' : ''} title="${WEEKDAYS[i]} · ${DAY_WORDS[s]}">${isDone(s) ? '✓' : ''}</button>`;
         }).join('');
         return `<li class="r-row routine" data-id="${r.id}">
-          <div class="r-name"><span class="title" title="Double-click to rename">${esc(r.title)}</span>
-            ${streak.current ? `<span class="streak" title="${streak.current} days in a row · best ${streak.best}"><i class="flame">🔥</i> ${streak.current}</span>` : ''}
-            <button class="act" data-a="rdel" title="Delete routine">🗑</button></div>
+          <div class="r-name"><span class="title" title="${T('Double-click to rename')}">${esc(r.title)}</span>
+            ${streak.current ? `<span class="streak" title="${T('{n} days in a row · best {best}', { n: streak.current, best: streak.best })}"><i class="flame">🔥</i> ${streak.current}</span>` : ''}
+            <button class="act" data-a="rdel" title="${T('Delete routine')}">🗑</button></div>
           ${cells}
-          <div class="r-score"><b>${counted ? `${doneWeek}/${counted}` : '–'}</b><small title="All time">✓${all.done} ✗${all.missed}</small></div>
+          <div class="r-score"><b>${counted ? `${doneWeek}/${counted}` : '–'}</b><small title="${T('All time')}">✓${all.done} ✗${all.missed}</small></div>
         </li>`;
     }).join('');
 
@@ -109,7 +112,7 @@ $('routineGrid').addEventListener('click', async e => {
         commit();
     }
     if (e.target.closest('[data-a=rdel]')) {
-        if (!await askConfirm('Its whole history and streak will be deleted too.', { title: `Delete "${r.title}"?`, ok: 'Delete', danger: true, from: e.target.closest('[data-a=rdel]') })) return;
+        if (!await askConfirm(T('Its whole history and streak will be deleted too.'), { title: T('Delete "{name}"?', { name: r.title }), ok: T('Delete'), danger: true, from: e.target.closest('[data-a=rdel]') })) return;
         sfx('crack');
         breakAll([row], 0).then(() => { state.routines = state.routines.filter(x => x !== r); bankRoutine(r); commit(); });
     }

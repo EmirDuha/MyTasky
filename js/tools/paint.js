@@ -3,6 +3,7 @@
 // Strokes are stored as points (not pixels), so undo is simple and the default "ink"
 // color follows the theme. Saved separately from tasks under its own key.
 // Uses core.js ($, dateKey, renderers, downloadFile) and effects.js (popClose, wireDialog). Ink colors are defined in CSS (--p-ink, --p-orange, ...).
+// Texts go through i18n.js (T).
 
 const PAINT_KEY = 'MyTasky.paint';
 const PAINT_W = 720, PAINT_H = 460;        // drawing coordinates; the canvas scales to fit
@@ -112,9 +113,9 @@ $('paintBar').addEventListener('click', e => {
 
 // ⬇ asks how: on its paper, or just the drawing on a see-through background
 async function chooseDownload(from) {
-    const how = await askChoice('Save as PNG', [
-        { value: 'paper', icon: '📄', label: 'With paper', desc: 'The drawing on the scratchpad\'s background' },
-        { value: 'clear', icon: '🔲', label: 'Transparent', desc: 'Only the drawing — to put on top of other things' }
+    const how = await askChoice(T('Save as PNG'), [
+        { value: 'paper', icon: '📄', label: T('With paper'), desc: T("The drawing on the scratchpad's background") },
+        { value: 'clear', icon: '🔲', label: T('Transparent'), desc: T('Only the drawing — to put on top of other things') }
     ], { icon: '⬇', from });
     if (how) downloadPaint(how === 'clear');
 }

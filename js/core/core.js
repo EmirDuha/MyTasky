@@ -1,6 +1,6 @@
 // ===== CORE =====
 // The app's data (state), saving it, redrawing, and small helpers every other file uses.
-// Loaded first; every other script builds on these globals.
+// Loaded right after effects.js and i18n.js; every other script builds on these globals.
 //
 // ----- what's in state (saved under KEY) -----
 //   tasks[]       { id, title, done, prio 0–3, cat, due 'YYYY-MM-DD' | '', created (ms),
@@ -10,17 +10,17 @@
 //   archive[]     finished tasks sent away (same shape), newest first — archive.js
 //   routines[]    { id, title, created 'YYYY-MM-DD', done { 'YYYY-MM-DD': true } } — routines.js
 //   catColors     { categoryName: paletteNumber 1–20 } — also the list of categories — categories.js
+//   defaultCat    the category that can't be deleted (named in the language of the first run; 'Casual' if missing)
 //   bank, medals, seenLevel, xpReady, logoEaten, timeLord — XP & medals — progress.js
-//   dark, sound, masterVolume (0–1), alarmVolume (0–2), effects — appearance & settings — main.js, settings.js
+//   dark, sound, masterVolume (0–1), alarmVolume (0–2), effects, lang ('en' | 'tr', none = auto) — settings — main.js, settings.js, i18n.js
 //   lastBackup, backupSince — the backup reminder — backup.js
 //   rev — how many times this data was saved (keeps two windows from overwriting each other)
 // The scratchpad (paint.js) and the timer (timer.js) are saved under their own keys; attachments in
 // the browser's file database (files.js).
 
 const KEY = 'MyTasky.v1';
-const PRIO = { 0: 'No Priority', 1: 'Whatever', 2: 'Important', 3: 'Emergency' };
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const LOCALE = 'en-US';        // how dates are written (one place to change it)
+const PRIO = { 0: T('No Priority'), 1: T('Whatever'), 2: T('Important'), 3: T('Emergency') };
+const WEEKDAYS = [T('Mon'), T('Tue'), T('Wed'), T('Thu'), T('Fri'), T('Sat'), T('Sun')];
 
 let state = load();
 
@@ -28,16 +28,17 @@ let state = load();
 function load() {
     let s = null;
     try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
-    if (!s || !Array.isArray(s.tasks)) s = { dark: false, tasks: welcomeTasks() };
+    // first run: the starting categories and examples are made in the language the app opens in
+    if (!s || !Array.isArray(s.tasks)) s = { dark: false, defaultCat: T('Casual'), tasks: welcomeTasks(T('Casual')) };
     return ensureLists(s);
 }
 // the first-run examples. welcome: true → they never earn XP or count for medals (one of them starts ticked)
-function welcomeTasks() {
-    const t = (title, prio, done = false) => ({ id: uid(), title, done, prio, cat: 'Casual', due: '', created: Date.now(), welcome: true });
+function welcomeTasks(cat) {
+    const t = (title, prio, done = false) => ({ id: uid(), title, done, prio, cat, due: '', created: Date.now(), welcome: true });
     return [
-        t('Welcome to your task manager 🍊', 2),
-        t('Double-click on a task to edit it', 1),
-        t('You can send the completed task to the archive with the button right-below', 0, true)
+        t(T('Welcome to your task manager 🍊'), 2),
+        t(T('Double-click on a task to edit it'), 1),
+        t(T('You can send the completed task to the archive with the button right-below'), 0, true)
     ];
 }
 // older saves / imported backups may miss some parts
@@ -65,9 +66,9 @@ function storageWrite(key, value) {
     } catch (e) {
         if (!storageBroken) {
             storageBroken = true; renderSaveBar();
-            showNotice("Your browser's storage for MyTasky is full, so your latest changes can't be saved.\n\n" +
-                'Download a backup now (button in the red bar), then free up space — for example empty the archive or clear the scratchpad.',
-                { title: 'Changes are not being saved', icon: '⚠️' });
+            showNotice(T("Your browser's storage for MyTasky is full, so your latest changes can't be saved.") + '\n\n' +
+                T('Download a backup now (button in the red bar), then free up space — for example empty the archive or clear the scratchpad.'),
+                { title: T('Changes are not being saved'), icon: '⚠️' });
         }
         return false;
     }
@@ -86,9 +87,9 @@ function save() {
 // load what the other window saved and redraw (lostChange: this window's last change was dropped)
 function adoptSaved(lostChange) {
     state = load(); render();
-    if (lostChange) showNotice('MyTasky is open in another window and changed things there, so this window has been refreshed with the latest data. Your last change here was not applied — please do it again.',
-        { title: 'Updated from another window', icon: '🔄' });
-    else toast('Updated from another window', false);
+    if (lostChange) showNotice(T('MyTasky is open in another window and changed things there, so this window has been refreshed with the latest data. Your last change here was not applied — please do it again.'),
+        { title: T('Updated from another window'), icon: '🔄' });
+    else toast(T('Updated from another window'), false);
 }
 window.addEventListener('storage', e => {
     if (e.key !== KEY) return;
@@ -115,7 +116,6 @@ function render() { renderers.forEach(f => f()); }
 const $ = id => document.getElementById(id);
 function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 // is the keyboard busy in a text field? (then single-key shortcuts must stay quiet)
 function isTyping() {
     const el = document.activeElement;

@@ -4,6 +4,7 @@
 // Each extra hour is drawn on top of the full ring in a lighter orange. While the time runs,
 // the knob winds back toward the top with what is left. Arrow keys on the knob work too.
 // Uses timer.js (tm, cdSet, cdIdle, cdLeft) and sounds.js (sfx).
+// Texts go through i18n.js (T).
 
 const DIAL_R = 88, RING = 2 * Math.PI * DIAL_R;       // ring radius / circumference (SVG units)
 const DIAL_MAX = 5 * 60;                              // longest timer: 5 h, in minutes
@@ -35,7 +36,7 @@ function drawDial(ms) {
     knob.setAttribute('cy', (100 - DIAL_R * Math.cos(a)).toFixed(2));
     const mins = Math.round(ms / 60000);
     knob.setAttribute('aria-valuenow', mins);
-    knob.setAttribute('aria-valuetext', `${Math.floor(mins / 60)} hours ${mins % 60} minutes`);
+    knob.setAttribute('aria-valuetext', T('{h} hours {m} minutes', { h: Math.floor(mins / 60), m: mins % 60 }));
 }
 
 // pointer → minute on the dial (0–59) and how far from the center it is (0 = center, 1 = ring)

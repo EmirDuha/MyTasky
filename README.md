@@ -45,6 +45,9 @@ A weekly grid for daily habits. Tick off each day and keep your streak going.
 ### 🎨 Feels nice
 Light and dark themes, sound effects, confetti, cards that break apart when deleted, and a layout that works on phones too. Sounds and animations can each be turned off in ⚙ Settings.
 
+### 🌍 English & Türkçe
+The app follows your system's language, or you can pick one in ⚙ Settings. Every text, date and number is written the way that language writes it.
+
 ---
 
 ## 🔒 Your data stays yours
@@ -87,7 +90,7 @@ python -m http.server
 
 ### Tests
 Open the app with `?test` at the end of the address (for example `index.html?test`).
-Around 600 checks run right in the page and a report appears in the corner. Your real data is never touched while they run.
+Around 640 checks run right in the page and a report appears in the corner. Your real data is never touched while they run.
 
 ### Project layout
 
@@ -99,13 +102,16 @@ sw.js                   offline support (keeps a copy of every file)
 css/                    styles, one file per part of the app (mobile.css loads last)
 img/                    logo, icons
 js/
-  core/                 state & saving, effects, pop-ups, sounds, backup, settings, start-up
+  core/                 state & saving, languages, effects, pop-ups, sounds, backup, settings, start-up
   tasks/                the task list, cards, select mode, archive, categories, attachments
   routines/             daily routines
   progress/             XP, levels, medals, the orange tree, stats
   tools/                calendar, scratchpad, stopwatch & timer
   test/                 the in-browser tests
 ```
+
+Texts are written in English in the code as `T('Add')`; the Turkish versions live in `js/core/lang-tr.js`.
+The tests check that every text the app shows has a Turkish version.
 
 The scripts are classic `<script>` tags (no modules), so the app also runs when opened straight from disk.
 Their order in `index.html` matters a little: a file may use what the ones above it define.

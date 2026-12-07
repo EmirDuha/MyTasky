@@ -1,15 +1,16 @@
 // ===== IN-APP DIALOGS =====
 // One themed pop-up instead of the browser's grey confirm / alert / prompt boxes.
 //   askConfirm(text, options)   → Promise<true | false>       e.g. "Delete this?"
-//   showNotice(text, options)   → Promise<void>               e.g. "Only PNG, JPG and PDF..."
+//   showNotice(text, options)   → Promise<void>               e.g. "Some files were not attached"
 //   askChoice(title, choices, options) → Promise<value | null> e.g. the backup menu
 // options: { title, icon, ok, cancel, danger, from }  — `from` is the button it grows out of.
 // Uses core.js ($, esc) and effects.js (popOpen, popClose).
+// Texts go through i18n.js (T).
 
 let modalResolve = null, modalResult = null;
 $('askDialog').dataset.ownSound = '';     // its sound depends on the question (below), not the usual pop-up bubble
 
-function openModal({ icon = '💬', title = '', text = '', choices = null, ok = 'OK', cancel = null, danger = false, from = null }, fallback) {
+function openModal({ icon = '💬', title = '', text = '', choices = null, ok = T('OK'), cancel = null, danger = false, from = null }, fallback) {
     const dlg = $('askDialog');
     // a new question replaces one that is still closing
     if (modalResolve) { const r = modalResolve; modalResolve = null; r(modalResult); }
@@ -27,7 +28,7 @@ function openModal({ icon = '💬', title = '', text = '', choices = null, ok = 
       </button>`).join('');
     $('askChoices').hidden = !choices;
     $('askOk').textContent = ok; $('askOk').hidden = !!choices;
-    $('askCancel').textContent = cancel || 'Cancel'; $('askCancel').hidden = !cancel;
+    $('askCancel').textContent = cancel || T('Cancel'); $('askCancel').hidden = !cancel;
 
     modalResult = fallback;
     return new Promise(resolve => {
@@ -47,13 +48,13 @@ function answerModal(value) {
 }
 
 function askConfirm(text, opts = {}) {
-    return openModal({ icon: opts.danger ? '🗑' : '❓', title: 'Are you sure?', cancel: 'Cancel', ...opts, text }, false);
+    return openModal({ icon: opts.danger ? '🗑' : '❓', title: T('Are you sure?'), cancel: T('Cancel'), ...opts, text }, false);
 }
 function showNotice(text, opts = {}) {
-    return openModal({ icon: '⚠️', title: 'Heads up', ...opts, text, cancel: null }, undefined);
+    return openModal({ icon: '⚠️', title: T('Heads up'), ...opts, text, cancel: null }, undefined);
 }
 function askChoice(title, choices, opts = {}) {
-    return openModal({ icon: '💾', cancel: 'Cancel', ...opts, title, choices }, null);
+    return openModal({ icon: '💾', cancel: T('Cancel'), ...opts, title, choices }, null);
 }
 
 $('askOk').addEventListener('click', () => answerModal(true));

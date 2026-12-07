@@ -11,11 +11,85 @@
     "orientation": "any",
     "background_color": "#fff7f0",
     "theme_color": "#ff7a1a",
-    "categories": ["productivity", "utilities"],
+    "categories": [
+        "productivity",
+        "utilities"
+    ],
     "icons": [
-        { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-        { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-        { "src": "img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-        { "src": "img/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+        {
+            "src": "img/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "img/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "img/icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "img/icon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+        }
+    ],
+    "screenshots": [
+        {
+            "src": "img/screenshots/tasks.png",
+            "sizes": "1920x1080",
+            "type": "image/png",
+            "form_factor": "wide",
+            "label": "Tasks with priorities, categories, due dates and subtasks"
+        },
+        {
+            "src": "img/screenshots/routines.png",
+            "sizes": "1920x1080",
+            "type": "image/png",
+            "form_factor": "wide",
+            "label": "Daily routines with streaks"
+        },
+        {
+            "src": "img/screenshots/stats.png",
+            "sizes": "1920x1080",
+            "type": "image/png",
+            "form_factor": "wide",
+            "label": "Stats by category and priority, and a routine heatmap"
+        },
+        {
+            "src": "img/screenshots/progress.png",
+            "sizes": "1920x1080",
+            "type": "image/png",
+            "form_factor": "wide",
+            "label": "Your orange tree, level and medals"
+        },
+        {
+            "src": "img/screenshots/timer.png",
+            "sizes": "1920x1080",
+            "type": "image/png",
+            "form_factor": "wide",
+            "label": "Stopwatch and timer with alarms"
+        },
+        {
+            "src": "img/screenshots/dark.png",
+            "sizes": "1920x1080",
+            "type": "image/png",
+            "form_factor": "wide",
+            "label": "Dark theme"
+        },
+        {
+            "src": "img/screenshots/scratchpad.png",
+            "sizes": "1920x1080",
+            "type": "image/png",
+            "form_factor": "wide",
+            "label": "Scratchpad for quick sketches"
+        }
     ]
 }
