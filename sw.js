@@ -1,5 +1,5 @@
 // ===== OFFLINE SUPPORT (service worker) =====
-// Lets MyTasky open without internet once it has been opened online, and is what makes it
+// Lets Clementask open without internet once it has been opened online, and is what makes it
 // installable (Chrome / Edge "Install app", Microsoft Store). Registered by main.js, only when the
 // page comes from a web address (http / https); opening index.html straight from disk can't use it.
 //
@@ -11,7 +11,7 @@
 // is missing here the app won't open offline; if a listed file doesn't exist, nothing gets kept.
 // Bump CACHE when you rename or remove files, so old copies are thrown away.
 
-const CACHE = 'mytasky-v3';
+const CACHE = 'clementask-v4';
 const FILES = [
     './', 'index.html', 'privacy.html', 'manifest.webmanifest',
     'css/base.css', 'css/tasks.css', 'css/routines.css', 'css/stats.css', 'css/progress.css',

@@ -12,7 +12,7 @@ function downloadBackup() {
     state.lastBackup = Date.now();
     const data = { ...state, scratchpad: padStrokes };
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-    downloadFile(url, `tasky-${dateKey()}.json`);
+    downloadFile(url, `clementask-${dateKey()}.json`);
     URL.revokeObjectURL(url);
     commit();                      // remembers when you last backed up (and hides the reminder)
 }
@@ -31,7 +31,7 @@ $('importFile').addEventListener('change', async e => {
             data.rev = state.rev || 0;   // continue this window's save count (the file's may be older)
             state = data; commit();
         }
-    } catch (err) { showNotice(T('This file is not a MyTasky backup, or it is damaged.'), { title: T("Couldn't load backup"), from: $('setLoad') }); }
+    } catch (err) { showNotice(T('This file is not a Clementask backup, or it is damaged.'), { title: T("Couldn't load backup"), from: $('setLoad') }); }
     e.target.value = '';
 });
 

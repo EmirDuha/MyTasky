@@ -158,6 +158,6 @@ function renderTree() {
     const settled = new Set(oranges.filter(t => !(now - (treePopAt[t.id] || 0) < 700)).map(t => t.id));
     $('treeSpot').innerHTML = treeSvg(level, into / need, oranges, basket, settled);
     $('treeInfo').innerHTML = `
-      <span class="tree-stage">${stage.icon} <b>${stage.name}</b>${next ? ' · ' + T('becomes a {stage} at level {n}', { stage: next.name.toLocaleLowerCase(LOCALE), n: next.from }) : ''}</span>
+      <span class="tree-stage">${stage.icon} <b>${stage.name}</b>${next ? ' · ' + T(/^[aeiou]/i.test(next.name) ? 'becomes an {stage} at level {n}' : 'becomes a {stage} at level {n}', { stage: next.name.toLocaleLowerCase(LOCALE), n: next.from }) : ''}</span>
       <span class="tree-counts"><span>${T('This week {n} 🍊 on the tree', { n: `<b>${oranges.length}</b>` })}</span><span>${T('Basket {n} 🧺', { n: `<b>${num(basket)}</b>` })}</span></span>`;
 }

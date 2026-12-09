@@ -1,7 +1,7 @@
 {
     "id": "./",
-    "name": "MyTasky",
-    "short_name": "MyTasky",
+    "name": "Clementask",
+    "short_name": "Clementask",
     "description": "A cute orange task manager: tasks, daily routines, stats, a stopwatch & timer, a scratchpad, and an orange tree that grows as you get things done. Everything stays on your device.",
     "lang": "en",
     "dir": "ltr",

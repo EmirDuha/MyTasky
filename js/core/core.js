@@ -18,7 +18,7 @@
 // The scratchpad (paint.js) and the timer (timer.js) are saved under their own keys; attachments in
 // the browser's file database (files.js).
 
-const KEY = 'MyTasky.v1';
+const KEY = 'MyTasky.v1';   // every storage key keeps the app's first name (MyTasky), so data saved before the rename is still found
 const PRIO = { 0: T('No Priority'), 1: T('Whatever'), 2: T('Important'), 3: T('Emergency') };
 const WEEKDAYS = [T('Mon'), T('Tue'), T('Wed'), T('Thu'), T('Fri'), T('Sat'), T('Sun')];
 
@@ -66,7 +66,7 @@ function storageWrite(key, value) {
     } catch (e) {
         if (!storageBroken) {
             storageBroken = true; renderSaveBar();
-            showNotice(T("Your browser's storage for MyTasky is full, so your latest changes can't be saved.") + '\n\n' +
+            showNotice(T("Your browser's storage for Clementask is full, so your latest changes can't be saved.") + '\n\n' +
                 T('Download a backup now (button in the red bar), then free up space — for example empty the archive or clear the scratchpad.'),
                 { title: T('Changes are not being saved'), icon: '⚠️' });
         }
@@ -74,7 +74,7 @@ function storageWrite(key, value) {
     }
 }
 
-// Two windows of MyTasky: each save carries a revision number. If another window saved
+// Two windows of Clementask: each save carries a revision number. If another window saved
 // something this one hasn't seen yet, this window refreshes instead of overwriting it.
 function storedRev() { try { return (JSON.parse(localStorage.getItem(KEY)) || {}).rev || 0; } catch (e) { return 0; } }
 function save() {
@@ -87,7 +87,7 @@ function save() {
 // load what the other window saved and redraw (lostChange: this window's last change was dropped)
 function adoptSaved(lostChange) {
     state = load(); render();
-    if (lostChange) showNotice(T('MyTasky is open in another window and changed things there, so this window has been refreshed with the latest data. Your last change here was not applied — please do it again.'),
+    if (lostChange) showNotice(T('Clementask is open in another window and changed things there, so this window has been refreshed with the latest data. Your last change here was not applied — please do it again.'),
         { title: T('Updated from another window'), icon: '🔄' });
     else toast(T('Updated from another window'), false);
 }

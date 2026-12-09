@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="img/logo.svg" alt="MyTasky logo" width="110">
+  <img src="img/logo.svg" alt="Clementask logo" width="110">
 </p>
 
-<h1 align="center">MyTasky</h1>
+<h1 align="center">Clementask</h1>
 
 <p align="center">
   <b>A cute orange task manager.</b><br>
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://emirduha.github.io/MyTasky/"><b>🍊 Open MyTasky</b></a>
+  <a href="https://emirduha.github.io/Clementask/"><b>🍊 Open Clementask</b></a>
   &nbsp;·&nbsp; works offline &nbsp;·&nbsp; installable &nbsp;·&nbsp; no account needed
 </p>
 
@@ -58,7 +58,7 @@ See the [privacy policy](privacy.html).
 
 ## 📲 Install it as an app
 
-Open MyTasky in **Chrome** or **Edge** and choose **Install app** (the icon at the right end of the address bar).
+Open Clementask in **Chrome** or **Edge** and choose **Install app** (the icon at the right end of the address bar).
 It then opens in its own window, gets a desktop / Start menu icon, and **works without internet**.
 
 ---
@@ -78,7 +78,7 @@ It then opens in its own window, gets a desktop / Start menu icon, and **works w
 
 ## 🛠 For developers
 
-MyTasky is plain **HTML, CSS and JavaScript**: no framework, no build step, no dependencies.
+Clementask is plain **HTML, CSS and JavaScript**: no framework, no build step, no dependencies.
 
 ### Run it locally
 Open `index.html` in a browser, and it just works.

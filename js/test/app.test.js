@@ -123,7 +123,7 @@ testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, v
     HTMLAnchorElement.prototype.click = function () { fileName = this.download; };
     click('#setDownload'); await sleep(0);
     URL.createObjectURL = origURL; HTMLAnchorElement.prototype.click = origClick;
-    check('download file name', /^tasky-\d{4}-\d{2}-\d{2}\.json$/.test(fileName), fileName);
+    check('download file name', /^clementask-\d{4}-\d{2}-\d{2}\.json$/.test(fileName), fileName);
     eq('backup holds the whole state + the scratchpad', JSON.parse(await blob.text()), JSON.parse(JSON.stringify({ ...state, scratchpad: padStrokes })));
     check('remembers when you last backed up', Date.now() - state.lastBackup < 5000);
     const dt = new DataTransfer();
@@ -183,7 +183,7 @@ testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, v
         HTMLAnchorElement.prototype.click = function () { dl = this.download; }; URL.createObjectURL = () => 'blob:x';
         click('#saveBarBackup');
         HTMLAnchorElement.prototype.click = oc; URL.createObjectURL = ou;
-        check('the bar\'s button downloads a backup, then the reminder goes away', /^tasky-/.test(dl) && !shown(q('#saveBar')) && storedState().lastBackup > Date.now() - 5000);
+        check('the bar\'s button downloads a backup, then the reminder goes away', /^clementask-/.test(dl) && !shown(q('#saveBar')) && storedState().lastBackup > Date.now() - 5000);
         state.lastBackup = Date.now() - 3 * 86400000; commit();
         check('backed up 3 days ago: no reminder', !shown(q('#saveBar')));
 
@@ -453,7 +453,7 @@ testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, v
     await resetEverything();
     eq('..."download a backup first" saves the file before wiping', [wiped, backedUp], [2, 1]);
     wipeAll = realWipe; downloadBackup = realDl; askConfirm = realAC; askChoice = real.choice;
-    check('the wipe removes every MyTasky key and the files database', /KEY, PAINT_KEY, TIMER_KEY, SNOOZE_KEY/.test(String(realWipe)) && /deleteDatabase\(FILE_DB\)/.test(String(realWipe)));
+    check('the wipe removes every Clementask key and the files database', /KEY, PAINT_KEY, TIMER_KEY, SNOOZE_KEY/.test(String(realWipe)) && /deleteDatabase\(FILE_DB\)/.test(String(realWipe)));
 
     section('A new day');
     reset(); addTask('Due tomorrow', { due: dayKey(1) });
@@ -493,7 +493,7 @@ testArea(async ({ q, qa, shown, check, fxCheck, eq, sleep, key, dayKey, click, v
     if (location.protocol.startsWith('http')) {        // these need a web address (Live Server / the real site)
         const get = async path => { const r = await fetch(path, { cache: 'no-store' }); return r.ok ? r : null; };
         const man = await (await get('manifest.webmanifest'))?.json();
-        check('the manifest names the app and opens it as its own window', man?.name === 'MyTasky' && man.start_url === './' && man.display === 'standalone', man);
+        check('the manifest names the app and opens it as its own window', man?.name === 'Clementask' && man.start_url === './' && man.display === 'standalone', man);
         const sizes = (man?.icons || []).map(i => i.sizes + ' ' + i.purpose);
         check('...with 192 / 512 icons and a maskable one', ['192x192 any', '512x512 any', '512x512 maskable'].every(x => sizes.includes(x)), sizes);
         const iconsLoad = await Promise.all((man?.icons || []).map(i => get(i.src)));

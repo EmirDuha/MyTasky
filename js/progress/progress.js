@@ -112,10 +112,10 @@ const MEDALS = [
     { id: 'lv50', icon: '💫', name: T('International Orange'), desc: T('Reach level 50'), goal: 50, of: 'level' },
     { id: 'lv100', icon: '🏆', name: T('Grand Orange'), desc: T('Reach level 100'), goal: 100, of: 'level' },
     { id: 'night', icon: '🦉', name: T('Night Owl'), desc: T('Finish a task between midnight and 5 am'), goal: 1, of: 'night', secret: true },
-    { id: 'logo', icon: '🍊', art: 'logo', name: T('You Can\'t Eat That'), desc: T('Click to the MyTasky Logo 10 times back to back'), goal: 1, of: 'logo', secret: true },
+    { id: 'logo', icon: '🍊', art: 'logo', name: T('You Can\'t Eat That'), desc: T('Click to the Clementask Logo 10 times back to back'), goal: 1, of: 'logo', secret: true },
     { id: 'leap', icon: '🐸', name: T('Leap of Faith'), desc: T('Finish a task on February 29'), goal: 1, of: 'leap', secret: true },
     { id: 'fine', icon: '🔥', name: T('Everything Is Fine'), desc: T('Have 3 open Emergency tasks that are all due tomorrow'), goal: 3, of: 'fine', secret: true },
-    { id: 'timelord', icon: '⏳', name: T('Hardworker or Jobless'), desc: T('Let a 5-hour timer run all the way to the end'), goal: 1, of: 'timeLord', secret: true }
+    { id: 'timelord', icon: '⏳', name: T('Time Lord'), desc: T('Let a 5-hour timer run all the way to the end'), goal: 1, of: 'timeLord', secret: true }
 ];
 
 // ----- the logo: click it 10 times back to back (each click within LOGO_GAP of the last) -----
@@ -209,7 +209,7 @@ function renderGrowth() {
 // what sits in a medal's circle: its emoji, or one of these
 //   trio  three oranges stacked as an upside-down triangle
 //   gold  a golden orange
-//   logo  the MyTasky logo
+//   logo  the Clementask logo
 function medalArt(m) {
     if (m.art === 'trio') return `<span class="m-trio">${'<i>🍊</i>'.repeat(3)}</span>`;
     if (m.art === 'gold') return `<span class="m-gold">🍊</span>`;

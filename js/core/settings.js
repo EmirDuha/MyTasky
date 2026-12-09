@@ -86,7 +86,7 @@ async function resetEverything(from) {
     return true;
 }
 
-// delete every MyTasky thing this browser keeps, then start again as on the very first day
+// delete every Clementask thing this browser keeps, then start again as on the very first day
 function wipeAll() {
     [KEY, PAINT_KEY, TIMER_KEY, SNOOZE_KEY, RING_KEY].forEach(k => { try { localStorage.removeItem(k); } catch (e) { } });
     const restart = () => location.reload();

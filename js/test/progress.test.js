@@ -199,6 +199,7 @@ testArea(async ({ q, qa, shown, check, eq, sleep, dayKey, click, view, card, tas
     state.bank.xp = xp30; commit();
     check('a bigger tree holds them on its branches', qa('#treeSpot .t-crown .t-orange, #treeSpot .t-sway .t-orange').length > 0 && !q('#treeSpot .t-more'));
     check('blossoms from level 30', qa('#treeSpot .t-flower').length > 5 && q('#treeInfo').textContent.includes('Blossoming tree'));
+    check('...and says what comes next, with the right "a"/"an"', q('#treeInfo').textContent.includes('becomes an orange tree at level 50'), q('#treeInfo').textContent);
     let xpGold = 0; for (let L = 1; L < 100; L++) xpGold += levelCost(L);
     state.bank.xp = xpGold; commit();
     check('level 100: a golden tree with twinkles', q('#treeSpot svg').classList.contains('gold') && qa('#treeSpot .t-twinkle').length > 0);
