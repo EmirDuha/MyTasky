@@ -10,8 +10,18 @@
 </p>
 
 <p align="center">
-  <a href="https://emirduha.github.io/Clementask/"><b>🍊 Open Clementask</b></a>
-  &nbsp;·&nbsp; works offline &nbsp;·&nbsp; installable &nbsp;·&nbsp; no account needed
+  <a href="https://apps.microsoft.com/detail/9P0ZF4W3GD9K?mode=direct">
+    <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Download from the Microsoft Store" width="200">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://emirduha.github.io/Clementask/"><b>🍊 Or open it in your browser</b></a>
+  &nbsp;·&nbsp; works offline &nbsp;·&nbsp; no account needed &nbsp;·&nbsp; free
+</p>
+
+<p align="center">
+  <img src="img/screenshots/tasks.png" alt="Clementask: the task list" width="820">
 </p>
 
 ---
@@ -56,10 +66,13 @@ Everything lives **in your browser on your own device**. There's no account, no 
 Use **⚙ Settings → Download** now and then to keep a backup file, and **Load** to bring it back (on another computer, for example).
 See the [privacy policy](privacy.html).
 
-## 📲 Install it as an app
+## 📲 Get it
 
-Open Clementask in **Chrome** or **Edge** and choose **Install app** (the icon at the right end of the address bar).
-It then opens in its own window, gets a desktop / Start menu icon, and **works without internet**.
+- **Windows:** install it from the [Microsoft Store](https://apps.microsoft.com/detail/9P0ZF4W3GD9K). It's free, and it updates itself.
+- **Any computer or phone:** open [the web app](https://emirduha.github.io/Clementask/). In **Chrome** or **Edge**, choose **Install app** (the icon at the right end of the address bar) to give it its own window and icon.
+- **iPhone / iPad:** open it in Safari, then **Share → Add to Home Screen**.
+
+Every way runs the same app and **works without internet**.
 
 ---
 
@@ -90,7 +103,7 @@ python -m http.server
 
 ### Tests
 Open the app with `?test` at the end of the address (for example `index.html?test`).
-Around 640 checks run right in the page and a report appears in the corner. Your real data is never touched while they run.
+Around 650 checks run right in the page and a report appears in the corner. Your real data is never touched while they run.
 
 ### Project layout
 
@@ -100,7 +113,7 @@ privacy.html            privacy policy
 manifest.webmanifest    app name, colors and icons (for installing)
 sw.js                   offline support (keeps a copy of every file)
 css/                    styles, one file per part of the app (mobile.css loads last)
-img/                    logo, icons
+img/                    logo, icons, store screenshots
 js/
   core/                 state & saving, languages, effects, pop-ups, sounds, backup, settings, start-up
   tasks/                the task list, cards, select mode, archive, categories, attachments
